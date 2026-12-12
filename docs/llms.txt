@@ -1,0 +1,8 @@
+# Drift
+
+> A three-minute audiovisual browser session for monitors and Quest.
+
+- [Drift landing page](https://adventurewave-labs.github.io/drift/) shows the artwork and playback controls.
+- [Monitor player](https://drift-session.vercel.app/) offers a ten-second preview, fullscreen, limited-motion Still, Audio only, volume, mute, and an optional loop.
+- [Quest player](https://drift-session.vercel.app/quest/) offers the same session on a fixed, seated WebXR panel.
+- [Source and setup](https://github.com/adventurewave-labs/drift) includes offline playback and build instructions.

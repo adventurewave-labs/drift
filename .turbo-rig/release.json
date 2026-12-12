@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "repository": "adventurewave-labs/drift",
+  "license": "MIT",
+  "license_holder": "Adventure Wave Labs",
+  "github": {
+    "visibility": "public",
+    "description": "Three minutes of slow-moving light and stereo sound for monitors and Quest.",
+    "topics": ["ambient", "audiovisual", "canvas", "fractal", "generative-art", "meta-quest", "web-audio", "webxr"],
+    "pages": {
+      "source_path": "/docs",
+      "homepage": "https://adventurewave-labs.github.io/drift/"
+    },
+    "uat": [
+      {"path": "", "contains": "Play Drift"},
+      {"path": "", "contains": "Open in Quest Browser"},
+      {"path": "", "contains": "Copper arcs"},
+      {"path": "assets/release.css", "contains": "--night: #0f1427"},
+      {"path": "llms.txt", "contains": "# Drift"}
+    ],
+    "discovery": {
+      "robots": "shared",
+      "agents": ["Googlebot", "OAI-SearchBot"],
+      "sitemap": "sitemap.xml",
+      "llms": "llms.txt",
+      "pages": [{"path": "", "lang": "en", "open_graph": true, "schema_types": ["SoftwareApplication"]}]
+    }
+  },
+  "artifacts": {
+    "readme": "README.md",
+    "readme_downloads": ["drift-{tag}-offline.zip", "SHA256SUMS"],
+    "release_notes": "CHANGELOG.md"
+  }
+}
