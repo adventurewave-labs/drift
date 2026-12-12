@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c1020">
+<title>Drift for Quest</title>
+<style>
+:root{color-scheme:dark;background:#0c1020;color:#eeedf9;font-family:"Avenir Next",system-ui,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(ellipse at 57% 10%,#1c233d,#0c1020 67%)}
+main{max-width:1120px;margin:auto;min-height:100svh;padding:56px 34px;display:grid;align-content:center}
+.content{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);align-items:center;gap:38px}
+h1{font:400 clamp(3.3rem,8vw,6.3rem)/.97 Georgia,serif;letter-spacing:-.055em;margin:8px 0 14px}
+.kicker{color:#aab4ca;margin:0;font-size:.88rem}p{line-height:1.55;color:#b9c3d9}
+.summary{font-size:1.07rem;margin:0;max-width:28ch}
+button{margin:24px 0 0;font:600 1rem system-ui,sans-serif;border:1px solid #d6d6ff;border-radius:10px;
+  padding:12px 19px;min-height:48px;background:#c8c6ff;color:#151831;cursor:pointer}
+button:disabled{cursor:default;opacity:.55}
+button:focus-visible{outline:2px solid #afdbe2;outline-offset:4px}
+#status{min-height:3em;font-size:.88rem;max-width:35ch}
+.controls{font-size:.86rem;color:#aab4ca;border-top:1px solid #34405c;margin:18px 0 0;padding-top:14px;max-width:42ch}
+figure{padding:10px;margin:0;border:1px solid #343f59;border-radius:17px;background:#151b2e;box-shadow:0 17px 55px #03061165}
+canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:8px;background:#11182b}
+@media(max-width:690px){main{padding:30px 20px}.content{grid-template-columns:1fr;gap:20px}figure{grid-row:1}}
+</style>
+</head>
+<body>
+<main>
+  <div class="content">
+    <section aria-labelledby="title">
+      <p class="kicker">Seated VR session</p>
+      <h1 id="title">Drift</h1>
+      <p class="summary">Three minutes of slow-moving light and ambient sound.</p>
+      <button type="button" id="enter" disabled>Enter VR</button>
+      <p id="status" role="status">Checking VR support…</p>
+      <p class="controls">Point and press the trigger to select. Use A or X to pause or resume, and B or Y to stop. The in-view panel also has Stop and Exit VR.</p>
+    </section>
+    <figure aria-hidden="true"><canvas id="preview" width="0" height="0"></canvas></figure>
+  </div>
+</main>
+<script type="module">/* QUEST_SOURCE */</script>
+</body>
+</html>

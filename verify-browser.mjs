@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
+
+const profile = await mkdtemp(join(tmpdir(), 'drift-browser-'));
+const chrome = spawn(process.argv[2], ['--headless=new','--remote-debugging-pipe','--no-first-run','--disable-background-networking','--user-data-dir='+profile], {stdio:['ignore','ignore','ignore','pipe','pipe']});
+const exited = new Promise(resolve => { chrome.once('exit',resolve); chrome.once('error',resolve); });
+const jobs = new Map();
+let incoming = '', id = 0, sessionId;
+const errors = [], requests = [];
+chrome.stdio[4].on('data', data => {
+  incoming += data.toString();
+  let end;
+  while ((end = incoming.indexOf('\0')) >= 0) {
+    const message = JSON.parse(incoming.slice(0,end));
+    incoming = incoming.slice(end+1);
+    jobs.get(message.id)?.(message);
+    if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails);
+    if (message.method === 'Network.requestWillBeSent') requests.push(message.params.request.url);
+  }
+});
+function cdp(method,params={}) {
+  return new Promise((resolve,reject) => {
+    const token=++id;
+    const timer=setTimeout(()=>reject(new Error(method+' timed out')),8000);
+    jobs.set(token,message=>{
+      jobs.delete(token); clearTimeout(timer);
+      if (message.error) reject(Error(message.error.message)); else resolve(message.result);
+    });
+    chrome.stdio[3].write(JSON.stringify({id:token,sessionId,method,params})+'\0');
+  });
+}
+async function js(expression) {
+  const {result,exceptionDetails} = await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,userGesture:true});
+  assert.equal(exceptionDetails,undefined,JSON.stringify(exceptionDetails));
+  return result.value;
+}
+const q = id => 'document.getElementById('+JSON.stringify(id)+')';
+const read = id => js(q(id)+'.textContent');
+async function until(id,label,timeout=6000) {
+  const deadline=Date.now()+timeout;
+  while (Date.now()<deadline) {
+    if(await read(id)===label) return;
+    await wait(75);
+  }
+  assert.equal(await read(id),label);
+}
+async function fullSession() {
+  const before=Date.now();
+  await click('main-action');
+  await until('state-label','Playing');
+  console.log('Unaccelerated full-session playback started');
+  const deadline=before+183000;
+  while (Date.now()<deadline) {
+    const [state,elapsed,message]=await js('[document.getElementById("state-label").textContent,document.getElementById("elapsed").textContent,document.getElementById("message").textContent]');
+    if (state==='Complete') {
+      const actual=Date.now()-before;
+      assert.ok(actual>=179500 && actual<=182500, 'full-session milliseconds '+actual);
+      assert.equal(elapsed,'3:00'); assert.ok(await signal()<.0005);
+      console.log('Completed at',actual,'ms');
+      return;
+    }
+    assert.equal(state,'Playing',elapsed+' '+message);
+    await wait(210);
+  }
+  assert.fail('The session did not complete within the expected three-minute window');
+}
+async function click(id) {
+  const [x,y] = await js(`(()=>{const r=${q(id)}.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
+  await cdp('Input.dispatchMouseEvent',{x,y,type:'mousePressed',button:'left',clickCount:1});
+  await cdp('Input.dispatchMouseEvent',{x,y,type:'mouseReleased',button:'left',clickCount:1});
+}
+async function screenshot(name) {
+  const {data} = await cdp('Page.captureScreenshot',{format:'png'});
+  await writeFile(new URL(name,import.meta.url),Buffer.from(data,'base64'));
+}
+const signal=()=>js(`(()=>{if(!window.analyser)return null;const a=new Float32Array(2048);analyser.getFloatTimeDomainData(a);return Math.sqrt(a.reduce((s,x)=>s+x*x,0)/a.length)})()`);
+try {
+  const {targetId}=await cdp('Target.createTarget',{url:'about:blank'});
+  ({sessionId}=await cdp('Target.attachToTarget',{targetId,flatten:true}));
+  await cdp('Runtime.enable'); await cdp('Page.enable'); await cdp('Network.enable');
+  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:`
+    const addModule = AudioWorklet.prototype.addModule;
+    AudioWorklet.prototype.addModule = async function (...args) {
+      try { return await addModule.apply(this,args); }
+      catch(error) { window.prepareError = String(error); throw error; }
+    };
+    const Original = window.AudioWorkletNode;
+    window.AudioWorkletNode = class extends Original {
+      constructor(context,...args){super(context,...args);window.analyser=context.createAnalyser();this.connect(window.analyser);}
+    };
+  `});
+  await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:2,mobile:false});
+  const url = new URL(process.env.DRIFT_TEST_URL ?? new URL('Drift.html',import.meta.url).href);
+  await cdp('Page.navigate',{url:url.href}); await wait(500);
+  const bitmap=await js('[scene.width,scene.height,innerWidth,document.documentElement.scrollWidth]');
+  assert.ok(bitmap[0]>=1600 && bitmap[1]>=850); assert.equal(bitmap[2],bitmap[3]);
+  assert.equal(await signal(),null);
+  if (process.argv.includes('--full-only')) {
+    await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
+    await fullSession();
+  } else {
+  await screenshot('Drift-preview.png');
+  console.log('Static silent launch. Canvas:',bitmap.slice(0,2));
+  await click('preview'); await until('state-label','Preview'); await wait(3050);
+  const audible=await signal();
+  if (!audible) console.log(await js('[isSecureContext,typeof AudioWorklet,typeof AudioContext,window.prepareError,document.getElementById("message").textContent]'));
+  assert.ok(audible>.005 && audible<.2, 'ambient RMS '+audible);
+  await until('state-label','Ready',11500); await wait(250);
+  assert.ok(await signal()<.0005); assert.equal(await read('elapsed'),'0:00');
+  console.log('10-second preview and quiet stereo synthesis verified. RMS',audible);
+  await click('main-action'); await until('state-label','Playing'); await wait(1600);
+  await js("dispatchEvent(new Event('blur'))"); await until('state-label','Paused');
+  const position=await read('elapsed'); await wait(330); assert.equal(await read('elapsed'),position);
+  assert.ok(await signal()<.0005);
+  await click('main-action'); await until('state-label','Playing');
+  await click('mute'); await wait(330); assert.ok(await signal()<.0005);
+  await click('mute'); await wait(950); assert.ok(await signal()>.002);
+  await click('stop'); await until('state-label','Stopped'); await wait(300); assert.ok(await signal()<.0005);
+  console.log('Blur, pause, resume, mute, stop and audio fade verified');
+  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true});
+  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await cdp('Page.reload'); await wait(500);
+  assert.equal(await js("document.querySelector('[name=mode]:checked').value"),'still');
+  assert.equal(await js('document.documentElement.scrollWidth'),390);
+  await screenshot('qa-mobile.png');
+  await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
+  await cdp('Emulation.setEmulatedMedia',{features:[]}); await cdp('Page.reload'); await wait(500);
+  await js("document.querySelector('[value=audio]').click()");
+  assert.equal(await js('stage.dataset.mode'),'audio'); assert.equal(await js('strength.disabled'),true);
+  await js("document.querySelector('[value=motion]').click()");
+  if (process.argv.includes('--controls')) {
+    await click('fullscreen');
+    for (let i=0; i<25 && !await js("Boolean(document.fullscreenElement)"); i++) await wait(40);
+    assert.equal(await js("document.fullscreenElement?.id"),'console');
+    await click('main-action'); await until('state-label','Playing');
+    assert.equal(await js("document.getElementById('stop').getBoundingClientRect().bottom <= innerHeight"),true);
+    await click('stop'); await until('state-label','Stopped');
+    await click('fullscreen'); await wait(220);
+    assert.equal(await js("document.fullscreenElement===null"),true);
+    await js("document.activeElement.blur()");
+    await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:' ',code:'Space',windowsVirtualKeyCode:32});
+    await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32});
+    await until('state-label','Playing');
+    await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+    await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+    await until('state-label','Stopped');
+    assert.deepEqual(errors,[]);
+    console.log('Full screen, visible Stop and keyboard start/stop verified');
+  } else await fullSession();
+  }
+  assert.deepEqual(errors,[]);
+  assert.ok(requests.every(request=>/^(blob|data):/.test(request) || new URL(request).origin === url.origin),JSON.stringify(requests));
+  console.log('No uncaught exceptions or requests to other origins');
+} finally {
+  chrome.kill(); await exited;
+  await rm(profile,{recursive:true,force:true,maxRetries:3});
+}

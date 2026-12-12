@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0c1020">
+<title>Drift — Monitor session</title>
+<style>/* DRIFT_STYLES */</style>
+</head>
+<body>
+<main class="shell" id="console">
+  <header class="masthead">
+    <div>
+      <div class="product-type"><span class="mark" aria-hidden="true"></span> Monitor session</div>
+      <h1>Drift</h1>
+      <p class="lede">Three minutes of slow-moving light and ambient sound.</p>
+    </div>
+    <button class="quiet" id="fullscreen" type="button" hidden><span class="icon expand" aria-hidden="true"></span><span>Full screen</span></button>
+  </header>
+
+  <div class="console-grid">
+    <section class="deck" aria-label="Drift player">
+      <div class="stage" id="stage" data-mode="motion">
+        <canvas id="scene" width="0" height="0" aria-hidden="true"></canvas>
+        <div class="scene-fallback" id="scene-fallback" hidden>
+          <span class="icon sound" aria-hidden="true">♫</span>
+          <p id="fallback-label">Audio only</p>
+        </div>
+        <div class="stage-status" id="state"><span aria-hidden="true"></span><strong id="state-label">Ready</strong></div>
+      </div>
+
+      <div class="transport">
+        <div class="timeline" aria-label="Session progress">
+          <span id="elapsed">0:00</span>
+          <progress id="progress" max="180" value="0" aria-label="Elapsed session time"></progress>
+          <span id="duration">3:00</span>
+        </div>
+        <div class="actions">
+          <button class="primary" id="main-action" type="button" disabled><span class="icon play" aria-hidden="true"></span><span>Start Drift</span></button>
+          <button class="quiet" id="preview" type="button" disabled>Preview 10s</button>
+          <button class="quiet stop-action" id="stop" type="button" disabled><span class="icon stop" aria-hidden="true"></span> Stop</button>
+        </div>
+        <noscript>Enable JavaScript in a desktop browser to play Drift.</noscript>
+      </div>
+    </section>
+
+    <section class="settings" aria-labelledby="settings-title">
+      <h2 id="settings-title">Session controls</h2>
+      <fieldset>
+        <legend>Visuals</legend>
+        <div class="choices">
+          <label><input type="radio" name="mode" value="motion" checked><span>Motion</span></label>
+          <label><input type="radio" name="mode" value="still"><span>Still</span></label>
+          <label><input type="radio" name="mode" value="audio"><span>Audio only</span></label>
+        </div>
+        <label class="fader-label" for="strength"><span>Visual strength</span><output id="strength-value" for="strength">50%</output></label>
+        <input id="strength" type="range" min="0" max="100" value="50">
+      </fieldset>
+      <fieldset class="sound-section">
+        <legend>Sound</legend>
+        <label class="fader-label" for="volume"><span>Volume</span><output id="volume-value" for="volume">30%</output></label>
+        <input id="volume" type="range" min="0" max="100" value="30" style="--level:30%">
+        <button class="quiet mute-action" id="mute" type="button" aria-pressed="false">Mute sound</button>
+      </fieldset>
+      <p class="comfort">Get comfortable and keep your device volume low. You can switch to Still or stop at any time.</p>
+    </section>
+  </div>
+  <footer class="foot">
+    <p id="message" role="status">Preview lasts 10 seconds. Nothing plays until you start.</p>
+    <p class="shortcut"><kbd>Space</kbd> Play / pause <span aria-hidden="true">·</span> <kbd>Esc</kbd> Stop</p>
+  </footer>
+</main>
+<script type="module">/* DRIFT_SCRIPTS */</script>
+</body>
+</html>
