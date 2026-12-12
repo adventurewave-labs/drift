@@ -49,7 +49,6 @@ async function until(id,label,timeout=6000) {
   assert.equal(await read(id),label);
 }
 async function fullSession(loop = false) {
-  if (loop) await js('window.driftLeaseMessages.length = 0');
   const before=Date.now();
   await click('main-action');
   await until('state-label','Playing');
@@ -62,7 +61,10 @@ async function fullSession(loop = false) {
       assert.equal(state, 'Playing');
       const actual = Date.now() - before;
       assert.ok(actual >= 179500 && actual <= 182500, 'first repeat milliseconds ' + actual);
-      const leases = await js('window.driftLeaseMessages');
+      const messages = await js('window.driftLeaseMessages');
+      const firstRun = messages.find(message => message.type === 'start' && message.duration === 180);
+      assert.ok(firstRun, 'playback schedules a full-length audio run');
+      const leases = messages.filter(message => message.id >= firstRun.id);
       assert.deepEqual(leases.map(({type}) => type), ['start', 'stop', 'start']);
       const [initial, retired, repeated] = leases;
       assert.equal(retired.id, initial.id, 'the repeat retires the first audio run');

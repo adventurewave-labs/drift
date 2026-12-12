@@ -118,11 +118,21 @@ test("the middle soundscape has audible stereo detail and fades to silence at th
   const restart = env.sampleRate * 4;
   env.currentFrame = restart;
   message({ type: "start", id: 2, start: 4, offset: 176, duration: 180, level: 1 });
+  let fadingPeak = 0;
+  let tailPeak = 0;
   let closingPeak = 0;
   for (let delta = 0; delta < env.sampleRate * 4.2; delta += 128) {
     env.currentFrame = restart + delta;
     if (delta % 3072 === 0) message({ type: "heartbeat", id: 2 });
     closingPeak = blockPeak(block(env.currentFrame));
+    if (delta >= env.sampleRate * 2 && delta < env.sampleRate * 2.5) {
+      fadingPeak = Math.max(fadingPeak, closingPeak);
+    }
+    if (delta >= env.sampleRate * 3.2 && delta < env.sampleRate * 3.4) {
+      tailPeak = Math.max(tailPeak, closingPeak);
+    }
   }
+  assert.ok(fadingPeak > 0.001, "the final phrase still produces audio at 2:58");
+  assert.ok(tailPeak > 0.0004 && tailPeak < fadingPeak, "the ending grows quieter before it reaches silence");
   assert.ok(closingPeak < 0.00004, "the final notes and echoes fall below the worklet's silence threshold");
 });
