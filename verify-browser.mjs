@@ -153,6 +153,56 @@ async function checkVisualMotion(url) {
   console.log('Verified Motion, reduced-motion Still with sound, and the explicit motion override');
 }
 
+async function checkVisualChoices(url) {
+  const pattern = q('visual-pattern');
+  const select = value => js(`(() => {
+    const input = ${pattern};
+    input.value = ${JSON.stringify(value)};
+    input.dispatchEvent(new Event('change', {bubbles:true}));
+  })()`);
+  const frame = () => js(`(() => {
+    const sample = document.createElement('canvas');
+    sample.width = 96;
+    sample.height = 54;
+    sample.getContext('2d').drawImage(document.getElementById('scene'), 0, 0, 96, 54);
+    return sample.toDataURL();
+  })()`);
+
+  await until('state-label', 'Ready');
+  assert.equal(await js(pattern + '.value'), 'evolving');
+  const frames = new Set();
+  for (const look of ['ribbons', 'bloom', 'arcs']) {
+    await select(look);
+    frames.add(await frame());
+  }
+  assert.equal(frames.size, 3, 'each selection draws distinct artwork before playback');
+  assert.equal(await signal(), null, 'selecting artwork should be silent');
+
+  await click('main-action');
+  await until('state-label', 'Playing');
+  await wait(1500);
+  const position = await js(q('progress') + '.value');
+  const before = await frame();
+  await wait(350);
+  assert.notEqual(await frame(), before, 'the selected pattern keeps moving');
+  await select('bloom');
+  assert.equal(await read('state-label'), 'Playing');
+  assert.ok(await js(q('progress') + '.value') >= position, 'changing pattern preserves elapsed time');
+  assert.ok(await signal() > .002, 'changing pattern preserves audio');
+  await click('stop');
+  await until('state-label', 'Stopped');
+
+  const linked = new URL(url);
+  for (const [value, expected] of [['bloom', 'bloom'], ['unknown', 'evolving']]) {
+    linked.searchParams.set('visual', value);
+    await cdp('Page.navigate', {url:linked.href});
+    await until('state-label', 'Ready');
+    assert.equal(await js(pattern + '.value'), expected);
+    assert.equal(await signal(), null, 'direct links should be silent');
+  }
+  console.log('Three distinct patterns, live switching, and silent direct links verified');
+}
+
 async function checkArtProgression() {
   await js(`(async () => {
     const script = document.querySelector('script[type="module"]').textContent;
@@ -232,6 +282,8 @@ try {
   assert.equal(await signal(),null);
   if (process.argv.includes('--motion')) {
     await checkVisualMotion(url.href);
+  } else if (process.argv.includes('--looks')) {
+    await checkVisualChoices(url.href);
   } else if (process.argv.includes('--art')) {
     await checkArtProgression();
   } else if (process.argv.includes('--loop')) {

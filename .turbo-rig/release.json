@@ -14,6 +14,7 @@
     "uat": [
       {"path": "", "contains": "Play Drift"},
       {"path": "", "contains": "Open in Quest Browser"},
+      {"path": "", "contains": "View on GitHub"},
       {"path": "", "contains": "Copper arcs"},
       {"path": "assets/release.css", "contains": "--night: #0f1427"},
       {"path": "llms.txt", "contains": "# Drift"}

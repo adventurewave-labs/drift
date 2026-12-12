@@ -29,6 +29,7 @@ img { width: 100%; height: auto; display: block; }
 nav { display: flex; gap: clamp(15px, 3vw, 40px); }
 nav a { text-decoration-color: transparent; color: var(--quiet); }
 nav a:hover { color: var(--ink); text-decoration-color: currentColor; }
+.github-link { color: var(--ink); text-decoration-color: var(--line); }
 .wordmark { font: 1.85rem/1 Georgia, serif; letter-spacing: -.04em; text-decoration: none; }
 
 .hero {
@@ -73,8 +74,8 @@ figcaption span:first-child { color: var(--ink); }
 .section-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
 .section-heading p, .controls-copy { color: var(--quiet); }
 .timeline { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.timeline a { display: grid; gap: 8px; color: var(--ink); font-size: .95rem; }
 .timeline img { border: 1px solid var(--line); border-radius: 8px; aspect-ratio: 1.65; object-fit: cover; }
-.timeline figcaption { margin: 8px 0 0; }
 
 .controls { display: grid; grid-template-columns: .85fr 1.15fr; gap: 20px; padding-block: 40px 62px; border-top: 1px solid var(--line); }
 .controls-copy { display: grid; gap: 14px; max-width: 55ch; }
