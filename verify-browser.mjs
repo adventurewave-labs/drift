@@ -168,6 +168,9 @@ async function checkVisualChoices(url) {
     return sample.toDataURL();
   })()`);
 
+  const linked = new URL(url);
+  linked.searchParams.delete('visual');
+  await cdp('Page.navigate', {url:linked.href});
   await until('state-label', 'Ready');
   assert.equal(await js(pattern + '.value'), 'evolving');
   const frames = new Map();
@@ -204,7 +207,6 @@ async function checkVisualChoices(url) {
   await js("document.querySelector('[value=motion]').click()");
   assert.equal(await js(pattern + '.disabled'), false);
 
-  const linked = new URL(url);
   for (const [value, expected] of [['bloom', 'bloom'], ['unknown', 'evolving']]) {
     linked.searchParams.set('visual', value);
     await cdp('Page.navigate', {url:linked.href});
@@ -376,6 +378,7 @@ try {
     assert.deepEqual(errors,[]);
     console.log('Artwork-only full screen, keyboard playback, Escape exit, and controls restored');
   } else await fullSession();
+  await checkVisualChoices(url.href);
   }
   assert.deepEqual(errors,[]);
   assert.ok(requests.every(request=>request === 'about:blank' || /^(blob|data):/.test(request) || new URL(request).origin === url.origin),JSON.stringify(requests));
