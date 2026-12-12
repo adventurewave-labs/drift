@@ -13,7 +13,7 @@ Teal ribbons give way to violet blooms with branching fractals, then settle into
 | Control | What it does |
 | --- | --- |
 | **Preview 10s** | Sample the opening and check your volume. |
-| **Visual pattern** | Follow the evolving sequence or spend the session with teal ribbons, violet bloom, or copper arcs on a monitor. |
+| **Visual pattern** | Follow the evolving sequence or choose one animated pattern for the full monitor session. |
 | **Full screen** | Give the artwork the entire screen. Press **Space** to pause or resume and **Escape** to exit. |
 | **Still / Audio only** | Hold the image steady or listen with the artwork hidden. |
 | **Loop** | Repeat the three-minute session until you stop or turn Loop off. |

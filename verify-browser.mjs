@@ -194,9 +194,15 @@ async function checkVisualChoices(url) {
   assert.equal(await read('state-label'), 'Playing');
   const after = await js(q('progress') + '.value');
   assert.ok(after >= position && after - position < .5, 'changing pattern preserves elapsed time');
+  await wait(300);
+  assert.ok(await js(q('progress') + '.value') > after, 'the clock keeps running after a change');
   assert.ok(await signal() > .002, 'changing pattern preserves audio');
   await click('stop');
   await until('state-label', 'Stopped');
+  await js("document.querySelector('[value=audio]').click()");
+  assert.equal(await js(pattern + '.disabled'), true);
+  await js("document.querySelector('[value=motion]').click()");
+  assert.equal(await js(pattern + '.disabled'), false);
 
   const linked = new URL(url);
   for (const [value, expected] of [['bloom', 'bloom'], ['unknown', 'evolving']]) {

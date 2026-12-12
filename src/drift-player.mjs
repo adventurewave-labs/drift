@@ -17,8 +17,9 @@ const progress = byId("progress");
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const transport = new DriftTransport();
 
-pattern.value = new URLSearchParams(location.search).get("visual") || "evolving";
-if (!pattern.value) pattern.value = "evolving";
+const requestedPattern = new URLSearchParams(location.search).get("visual");
+const validPattern = Array.from(pattern.options).some(option => option.value === requestedPattern);
+pattern.value = validPattern ? requestedPattern : "evolving";
 
 let scene;
 let mode = motion.matches ? "still" : "motion";
