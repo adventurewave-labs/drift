@@ -195,8 +195,8 @@ function tick(timestamp) {
   lastFrame = timestamp;
   if (transport.finish(now)) {
     const previewEnded = transport.state === "ready";
+    endOutput();
     if (previewEnded || !loopOption.checked) {
-      endOutput();
       syncControls();
       notify(previewEnded ? "Preview ended. Start Drift when ready." : "Session complete.");
       return;
@@ -204,10 +204,9 @@ function tick(timestamp) {
     // Reuse the running audio context and start under a fresh worklet lease.
     const startAt = useAudioClock ? audio.context.currentTime + 0.045 : now;
     transport.start(startAt);
-    const nextRun = ++runId;
     lastClock = startAt;
     lastHeartbeat = timestamp;
-    scheduleSound(nextRun, startAt);
+    scheduleSound(runId, startAt);
     syncControls();
   }
   const position = transport.position(lastClock);

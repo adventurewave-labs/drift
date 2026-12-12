@@ -118,6 +118,7 @@ test("Loop resets the Quest timeline and audio lease, and switching it off lets 
   context.currentTime = first.start + 180.01;
   player.frame(performance.now());
   const second = messages.at(-1);
+  assert.deepEqual(messages.at(-2), { type: "stop", id: first.id });
   assert.equal(second.type, "start");
   assert.notEqual(second.id, first.id);
   assert.equal(second.offset, 0);

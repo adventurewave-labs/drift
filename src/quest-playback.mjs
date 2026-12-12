@@ -137,13 +137,12 @@ class QuestPlayback {
     this.#lastClock = clock;
     this.lastPosition = this.transport.position(clock);
     if (this.transport.finish(clock)) {
+      this.#silence();
       if (this.looping) {
         const base = this.#audio.context.currentTime + 0.05;
         this.transport.start(base);
-        this.#generation++;
         this.#schedule(base, now);
       } else {
-        this.#silence();
         this.#changed("Session complete.");
       }
     } else if (now - this.#lastHeartbeat >= 65) {
