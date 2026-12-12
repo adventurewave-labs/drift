@@ -1,0 +1,1276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0c1020">
+<title>Drift — Monitor session</title>
+<style>:root {
+  color-scheme: dark;
+  --page: #0c1020;
+  --deck: #141a2e;
+  --line: #303951;
+  --ink: #eeedf9;
+  --secondary: #aab4ca;
+  --accent: #c8c6ff;
+  --focus: #a2d8de;
+  --radius: 20px;
+  font-family: "Avenir Next", Avenir, system-ui, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  min-height: 100vh;
+  margin: 0;
+  background: radial-gradient(ellipse at 56% 13%, #181e36 0%, var(--page) 63%);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+}
+button, input, select { font: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.shell { width: min(1220px, calc(100% - 88px)); margin-inline: auto; padding: 48px 0 28px; }
+.masthead { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; margin-bottom: 28px; }
+.product-type { display: flex; gap: 9px; align-items: center; color: var(--secondary); font-size: .83rem; }
+.mark { width: 13px; height: 13px; border: 1px solid #aabfeb; border-radius: 50%; position: relative; }
+.mark::after { content: ""; position: absolute; inset: 2px -3px 2px 3px; border: 1px solid #7b8cb3; border-radius: 50%; }
+h1 { font: 400 clamp(3.45rem, 7vw, 5.4rem)/.98 Georgia, serif; letter-spacing: -.056em; margin: 8px 0 10px -3px; }
+.lede { margin: 0; color: #bdc5da; font-size: clamp(.9rem, 1.6vw, 1.06rem); }
+.masthead .quiet { flex: none; white-space: nowrap; }
+.console-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(285px, 315px); align-items: stretch; gap: 18px; }
+.deck, .settings {
+  background: var(--deck);
+  border: 1px solid #2d364e;
+  border-radius: var(--radius);
+  box-shadow: 0 2px 5px #03051026, 0 20px 54px #04061038;
+}
+.deck { padding: 10px; min-width: 0; }
+.stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: clamp(300px, 49vh, 595px);
+  border-radius: 10px;
+  background: #11182b;
+}
+.stage canvas { display: block; width: 100%; height: 100%; transition: opacity 280ms ease-out; }
+.stage[data-mode="audio"] canvas { opacity: 0; }
+.scene-fallback { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; color: var(--secondary); }
+.scene-fallback p { margin-top: 4px; }
+.icon.sound { width: auto; height: auto; font-size: 1.5rem; color: #b4bdea; }
+.stage-status {
+  position: absolute;
+  inset: auto auto 14px 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #7184a447;
+  border-radius: 999px;
+  background: #121a2dde;
+  color: #d9e2f4;
+  padding: 5px 11px;
+  font-size: .76rem;
+}
+.stage-status strong { font-weight: 600; }
+.stage-status .motion-shortcut { margin-inline-end: -6px; min-height: 30px; padding: 3px 8px; font-size: .76rem; }
+.stage-status > span { width: 6px; height: 6px; border-radius: 50%; background: #8b9dbb; }
+.stage-status[data-active="true"] > span { background: #8dd4c9; }
+.transport { padding: 5px 10px 3px; }
+.timeline { display: flex; align-items: center; gap: 11px; margin: 11px 0 13px; font-variant-numeric: tabular-nums; color: var(--secondary); font-size: .78rem; }
+.timeline > span { min-width: 2.1rem; }
+.timeline > span:last-child { text-align: right; }
+progress { appearance: none; flex: 1; min-width: 1px; height: 4px; border: none; border-radius: 4px; background: #353f59; overflow: hidden; }
+progress::-webkit-progress-bar { background: #353f59; }
+progress::-webkit-progress-value { background: #adaceb; }
+progress::-moz-progress-bar { background: #adaceb; }
+.actions { display: flex; align-items: center; gap: 8px; }
+.primary, .quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 43px;
+  padding: 8px 13px;
+  border: 1px solid #45516c;
+  border-radius: 9px;
+  background: #1a223a;
+  color: #e3e8f8;
+  font-weight: 600;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, opacity 140ms ease-out;
+}
+.primary { min-width: 119px; padding-inline: 12px 14px; color: #151831; background: var(--accent); border-color: #d6d6ff; }
+.quiet:disabled { color: #a0a9bd; opacity: .53; border-color: #46506a; }
+.primary:disabled { opacity: .65; }
+.stop-action { margin-inline-start: auto; }
+.loop-choice { display: inline-flex; align-items: center; gap: 6px; min-height: 43px; padding-inline: 3px; cursor: pointer; font-size: .83rem; color: #dce1f2; }
+.loop-choice input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.icon { display: inline-block; width: 14px; height: 14px; flex: none; position: relative; }
+.icon.play::before { content: ""; display: block; width: 10px; height: 12px; margin: 1px 0 0 3px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.icon.pause::before { content: ""; display: block; width: 9px; height: 11px; margin: 1px auto; border-inline: 3px solid currentColor; }
+.icon.stop::before { content: ""; display: block; width: 8px; height: 8px; border-radius: 1px; margin: 3px auto; background: currentColor; }
+.icon.expand { background:
+  linear-gradient(currentColor,currentColor) top left/5px 1px, linear-gradient(currentColor,currentColor) top left/1px 5px,
+  linear-gradient(currentColor,currentColor) top right/5px 1px, linear-gradient(currentColor,currentColor) top right/1px 5px,
+  linear-gradient(currentColor,currentColor) bottom left/5px 1px, linear-gradient(currentColor,currentColor) bottom left/1px 5px,
+  linear-gradient(currentColor,currentColor) bottom right/5px 1px, linear-gradient(currentColor,currentColor) bottom right/1px 5px;
+  background-repeat: no-repeat;
+}
+.settings { padding: 20px 19px; }
+h2 { margin: 0 0 24px; font-size: 1.12rem; font-weight: 650; letter-spacing: -.022em; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+legend { padding: 0; margin: 0 0 10px; color: #edf0ff; font-weight: 650; }
+.pattern-label { display: block; margin-bottom: 5px; color: #dce1f2; }
+.pattern-select { display: block; width: 100%; min-height: 43px; margin-bottom: 12px; padding: 6px 10px; border: 1px solid #657597; border-radius: 9px; background: #101629; color: var(--ink); }
+.pattern-select:disabled { opacity: .58; }
+.choices { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 3px; padding: 3px; border-radius: 11px; border: 1px solid #38435d; background: #101629; }
+.choices label { min-width: 0; position: relative; cursor: pointer; }
+.choices span { min-height: 37px; display: grid; align-items: center; text-align: center; padding: 3px; border-radius: 7px; color: var(--secondary); font-size: .8rem; }
+.choices input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.choices input:checked + span { background: #333e60; color: #f0f3ff; box-shadow: inset 0 0 0 1px #647093c9; }
+.choices input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fader-label { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; color: #dce1f2; margin: 15px 0 5px; }
+.fader-label output { font-size: .82rem; color: var(--secondary); font-variant-numeric: tabular-nums; }
+input[type="range"] { --level: 50%; appearance: none; display: block; width: 100%; margin: 0; height: 27px; background: transparent; cursor: pointer; border-radius: 5px; }
+input[type="range"]:disabled { opacity: .46; cursor: default; }
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 5px; background: linear-gradient(to right, #a6a7df var(--level), #414c67 var(--level));
+}
+input[type="range"]::-moz-range-track { height: 4px; border-radius: 5px; background: linear-gradient(to right, #a6a7df var(--level), #414c67 var(--level)); }
+input[type="range"]::-webkit-slider-thumb { appearance: none; width: 15px; height: 15px; border-radius: 50%; margin-top: -5.5px; background: #dddfff; border: 1px solid #171e33; box-shadow: 0 0 0 1px #b1b3e6; }
+input[type="range"]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: #dddfff; border: 1px solid #171e33; box-shadow: 0 0 0 1px #b1b3e6; }
+.sound-section { margin-top: 18px; padding-top: 2px; }
+.sound-section .fader-label { margin-top: 0; }
+.mute-action { font-size: .8rem; margin-top: 8px; padding-block: 5px; min-height: 36px; }
+.mute-action[aria-pressed="true"] { border-color: #a2adc5; background: #333e60; }
+.comfort { border-top: 1px solid var(--line); margin: 20px 0 0; padding-top: 13px; color: var(--secondary); font-size: .81rem; }
+.foot { display: flex; justify-content: space-between; gap: 12px; color: var(--secondary); font-size: .8rem; padding: 11px 2px 0; }
+.foot p { margin: 0; }
+.shortcut { flex: none; }
+kbd { font: inherit; font-size: .75rem; padding: 2px 5px; border: 1px solid #414e6c; border-radius: 4px; margin-right: 2px; }
+#stage:fullscreen { width: 100%; height: 100%; border-radius: 0; cursor: none; outline: none; }
+#stage:fullscreen :is(.stage-status, .scene-fallback),
+#console:has(#stage:fullscreen) :is(.masthead, .transport, .settings, .foot) { display: none; }
+@media (hover: hover) {
+  .quiet:enabled:hover { background: #29334e; border-color: #7682a3; }
+  .primary:enabled:hover { background: #d7d7ff; }
+  .choices label:hover span { color: var(--ink); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .primary, .quiet { transition-property: background-color, border-color, opacity, scale; }
+  .primary:enabled:active, .quiet:enabled:active { scale: .96; transition-duration: 150ms; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage canvas { transition: none; }
+}
+@media (max-width: 880px) {
+  .shell { width: calc(100% - 40px); padding-top: 30px; }
+  .console-grid { grid-template-columns: minmax(0, 1fr); }
+  .settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 24px; }
+  h2, .comfort { grid-column: 1 / -1; margin: 0; }
+  .sound-section { margin: 0; padding-top: 0; }
+  .stage { height: clamp(260px, 48vw, 440px); }
+}
+@media (max-width: 480px) {
+  .shell { width: calc(100% - 24px); padding-top: 24px; }
+  .masthead { align-items: flex-start; gap: 5px; margin-bottom: 21px; }
+  .masthead .quiet { font-size: .76rem; padding-inline: 7px; gap: 5px; min-height: 36px; }
+  .settings { grid-template-columns: minmax(0,1fr); }
+  .sound-section { margin-top: 7px; }
+  .stage { height: 242px; }
+  .transport { padding-inline: 3px; }
+  .actions { gap: 6px; flex-wrap: wrap; }
+  .actions button { min-width: 0; padding-inline: 8px; font-size: .81rem; }
+  .loop-choice { gap: 4px; padding-inline: 0; }
+  .foot { flex-direction: column; }
+}
+@media (forced-colors: active) {
+  .choices input:checked + span { outline: 1px solid Highlight; }
+  .icon { forced-color-adjust: none; }
+}
+</style>
+</head>
+<body>
+<main class="shell" id="console">
+  <header class="masthead">
+    <div>
+      <div class="product-type"><span class="mark" aria-hidden="true"></span> Monitor session</div>
+      <h1>Drift</h1>
+      <p class="lede">Three minutes of slow-moving light and ambient sound.</p>
+    </div>
+    <button class="quiet" id="fullscreen" type="button" hidden><span class="icon expand" aria-hidden="true"></span><span>Full screen</span></button>
+  </header>
+
+  <div class="console-grid">
+    <section class="deck" aria-label="Drift player">
+      <div class="stage" id="stage" data-mode="motion" tabindex="-1" aria-label="Drift visuals">
+        <canvas id="scene" width="0" height="0" aria-hidden="true"></canvas>
+        <div class="scene-fallback" id="scene-fallback" hidden>
+          <span class="icon sound" aria-hidden="true">♫</span>
+          <p id="fallback-label">Audio only</p>
+        </div>
+        <div class="stage-status" id="state">
+          <span aria-hidden="true"></span><strong id="state-label">Ready</strong>
+          <button class="quiet motion-shortcut" id="enable-motion" type="button" hidden>Enable motion</button>
+        </div>
+      </div>
+
+      <div class="transport">
+        <div class="timeline" aria-label="Session progress">
+          <span id="elapsed">0:00</span>
+          <progress id="progress" max="180" value="0" aria-label="Elapsed session time"></progress>
+          <span id="duration">3:00</span>
+        </div>
+        <div class="actions">
+          <button class="primary" id="main-action" type="button" disabled><span class="icon play" aria-hidden="true"></span><span>Start Drift</span></button>
+          <button class="quiet" id="preview" type="button" disabled>Preview 10s</button>
+          <label class="loop-choice" id="loop-choice"><input id="loop" type="checkbox" autocomplete="off">Loop</label>
+          <button class="quiet stop-action" id="stop" type="button" disabled><span class="icon stop" aria-hidden="true"></span> Stop</button>
+        </div>
+        <noscript>Enable JavaScript in a desktop browser to play Drift.</noscript>
+      </div>
+    </section>
+
+    <section class="settings" aria-labelledby="settings-title">
+      <h2 id="settings-title">Session controls</h2>
+      <fieldset>
+        <legend>Visuals</legend>
+        <label class="pattern-label" for="visual-pattern">Visual pattern</label>
+        <select class="pattern-select" id="visual-pattern">
+          <option value="evolving">Evolving sequence</option>
+          <option value="ribbons">Teal ribbons</option>
+          <option value="bloom">Violet bloom</option>
+          <option value="arcs">Copper arcs</option>
+        </select>
+        <div class="choices">
+          <label><input type="radio" name="mode" value="motion" checked><span>Motion</span></label>
+          <label><input type="radio" name="mode" value="still"><span>Still</span></label>
+          <label><input type="radio" name="mode" value="audio"><span>Audio only</span></label>
+        </div>
+        <label class="fader-label" for="strength"><span>Visual strength</span><output id="strength-value" for="strength">50%</output></label>
+        <input id="strength" type="range" min="0" max="100" value="50">
+      </fieldset>
+      <fieldset class="sound-section">
+        <legend>Sound</legend>
+        <label class="fader-label" for="volume"><span>Volume</span><output id="volume-value" for="volume">30%</output></label>
+        <input id="volume" type="range" min="0" max="100" value="30" style="--level:30%">
+        <button class="quiet mute-action" id="mute" type="button" aria-pressed="false">Mute sound</button>
+      </fieldset>
+      <p class="comfort">Get comfortable and keep your device volume low. You can switch to Still or stop at any time.</p>
+    </section>
+  </div>
+  <footer class="foot">
+    <p id="message" role="status">Preview lasts 10 seconds. Nothing plays until you start.</p>
+    <p class="shortcut"><kbd>Space</kbd> Play / pause <span aria-hidden="true">·</span> <kbd>Esc</kbd> Stop</p>
+  </footer>
+</main>
+<script type="module">
+const DRIFT = Object.freeze({
+  id: "drift",
+  version: 1,
+  duration: 180,
+  preview: 10,
+  phrases: Object.freeze([
+    Object.freeze({ at: 0, shape: 0, air: 0.18, layer: 0.06 }),
+    Object.freeze({ at: 30, shape: 0.32, air: 0.4, layer: 0.35 }),
+    Object.freeze({ at: 85, shape: 0.86, air: 0.62, layer: 0.72 }),
+    Object.freeze({ at: 135, shape: 0.56, air: 0.43, layer: 0.45 }),
+    Object.freeze({ at: 180, shape: 0.08, air: 0.18, layer: 0.08 }),
+  ]),
+});
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function ease(value) {
+  const x = clamp(value, 0, 1);
+  return x * x * (3 - 2 * x);
+}
+
+function mix(from, to, fraction) {
+  return from + (to - from) * fraction;
+}
+
+function driftForm(time) {
+  return {
+    bloom: ease((time - 35) / 38),
+    arcs: ease((time - 104) / 36),
+  };
+}
+
+// The audio processor and both renderers use the same authored phrase data.
+function driftPhrase(seconds, phrases = DRIFT.phrases) {
+  const time = clamp(seconds, 0, phrases.at(-1).at);
+  const next = phrases.findIndex(phrase => phrase.at >= time);
+  if (next <= 0) return phrases[0];
+  const from = phrases[next - 1];
+  const to = phrases[next];
+  const fraction = ease((time - from.at) / (to.at - from.at));
+  return {
+    shape: mix(from.shape, to.shape, fraction),
+    air: mix(from.air, to.air, fraction),
+    layer: mix(from.layer, to.layer, fraction),
+  };
+}
+
+class DriftTransport {
+  state = "ready";
+  elapsed = 0;
+  startedAt = 0;
+
+  get active() {
+    return this.state === "playing" || this.state === "preview";
+  }
+
+  get duration() {
+    return this.state === "preview" ? DRIFT.preview : DRIFT.duration;
+  }
+
+  start(clockTime, preview = false) {
+    this.state = preview ? "preview" : "playing";
+    this.elapsed = 0;
+    this.startedAt = clockTime;
+  }
+
+  position(clockTime) {
+    const current = this.active ? this.elapsed + Math.max(0, clockTime - this.startedAt) : this.elapsed;
+    return clamp(current, 0, this.duration);
+  }
+
+  pause(clockTime) {
+    if (this.state === "preview") {
+      this.reset("ready");
+      return;
+    }
+    if (this.state !== "playing") return;
+    this.elapsed = this.position(clockTime);
+    this.state = this.elapsed >= DRIFT.duration ? "complete" : "paused";
+  }
+
+  resume(clockTime) {
+    if (this.state !== "paused") return;
+    this.startedAt = clockTime;
+    this.state = "playing";
+  }
+
+  finish(clockTime) {
+    if (!this.active || this.position(clockTime) < this.duration) return false;
+    const preview = this.state === "preview";
+    this.reset(preview ? "ready" : "complete");
+    if (!preview) this.elapsed = DRIFT.duration;
+    return true;
+  }
+
+  reset(state = "stopped") {
+    this.state = state;
+    this.elapsed = 0;
+    this.startedAt = 0;
+  }
+}
+
+const driftPalettes = [
+  // Time, shadow, body, rim, reflection.
+  [0, [32, 81, 112], [66, 181, 181], [161, 222, 210], [103, 139, 214]],
+  [47, [39, 63, 129], [80, 128, 212], [150, 193, 238], [117, 194, 201]],
+  [87, [64, 47, 124], [145, 101, 203], [207, 168, 231], [104, 145, 228]],
+  [120, [78, 47, 107], [188, 107, 158], [239, 172, 201], [126, 134, 216]],
+  [153, [99, 54, 71], [211, 126, 92], [240, 181, 132], [106, 163, 202]],
+  [180, [56, 57, 105], [169, 116, 153], [224, 163, 145], [99, 158, 196]],
+];
+
+const driftLooks = new Map([
+  ["ribbons", { bloom: 0, arcs: 0, from: 0, to: 47 }],
+  ["bloom", { bloom: 1, arcs: 0, from: 87, to: 120 }],
+  ["arcs", { bloom: 1, arcs: 1, from: 153, to: 180 }],
+]);
+
+function driftPalette(time) {
+  const next = driftPalettes.findIndex(([at]) => at >= time);
+  if (next === 0) return driftPalettes[0].slice(1);
+  if (next === -1) return driftPalettes.at(-1).slice(1);
+  const [start, ...from] = driftPalettes[next - 1];
+  const [end, ...to] = driftPalettes[next];
+  const progress = ease((time - start) / (end - start));
+  return from.map((color, i) => color.map((channel, j) => Math.round(mix(channel, to[i][j], progress))));
+}
+
+function driftInk(color, opacity) {
+  return `rgba(${color.join(",")},${opacity})`;
+}
+
+// Both the monitor and the fixed XR panel render the same artwork on a canvas.
+class DriftScene {
+  #canvas;
+  #paint;
+  #background;
+  #points;
+  #section = new Float32Array(101 * 3);
+
+  constructor(canvas) {
+    this.#canvas = canvas;
+    this.#paint = canvas.getContext("2d", { alpha: false });
+    if (!this.#paint) throw new Error("Canvas unavailable");
+    this.#background = canvas.ownerDocument.createElement("canvas");
+    let seed = 7491133;
+    const next = () => {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    this.#points = Array.from({ length: 420 }, () => [next(), next(), next(), next()]);
+  }
+
+  resize(width, height, devicePixelRatio) {
+    if (width < 1 || height < 1) return;
+    const ratio = Math.min(devicePixelRatio, 2.5, 3840 / width, 2160 / height);
+    const pixelWidth = Math.max(1, Math.round(width * ratio));
+    const pixelHeight = Math.max(1, Math.round(height * ratio));
+    if (this.#canvas.width === pixelWidth && this.#canvas.height === pixelHeight) return;
+    this.#canvas.width = this.#background.width = pixelWidth;
+    this.#canvas.height = this.#background.height = pixelHeight;
+    this.#paintBackground(this.#background.getContext("2d"));
+  }
+
+  #paintBackground(paint) {
+    const { width, height } = this.#canvas;
+    const base = paint.createLinearGradient(0, 0, width, height);
+    base.addColorStop(0, "#11182b");
+    base.addColorStop(0.48, "#151d35");
+    base.addColorStop(1, "#101627");
+    paint.fillStyle = base;
+    paint.fillRect(0, 0, width, height);
+    const halo = paint.createRadialGradient(width * 0.66, height * 0.37, 0, width * 0.66, height * 0.37, Math.max(width, height) * 0.62);
+    halo.addColorStop(0, "rgba(92,108,167,.15)");
+    halo.addColorStop(1, "rgba(15,21,38,0)");
+    paint.fillStyle = halo;
+    paint.fillRect(0, 0, width, height);
+
+    for (const [x, y, size, light] of this.#points) {
+      const alpha = 0.04 + light * light * 0.27;
+      paint.fillStyle = `rgba(173,200,224,${alpha})`;
+      const dot = height * (size < 0.96 ? 0.0011 : 0.0022);
+      paint.fillRect(x * width, y * height, dot, dot);
+    }
+
+    // The stationary arc gives the moving shapes a fixed reference.
+    paint.beginPath();
+    paint.ellipse(width * 0.58, height * 0.53, width * 0.37, height * 0.33, -0.18, 0.05, Math.PI * 1.5);
+    paint.strokeStyle = "rgba(143,169,215,.15)";
+    paint.lineWidth = Math.max(1, height * 0.0012);
+    paint.stroke();
+  }
+
+  render(seconds, strength = 0.5, look = "evolving") {
+    const paint = this.#paint;
+    const { width, height } = this.#canvas;
+    if (!this.#background.width) return;
+    const time = clamp(seconds, 0, DRIFT.duration);
+    const phrase = driftPhrase(time);
+    const swing = 0.54 + 0.46 * clamp(strength, 0, 1);
+    const selected = driftLooks.get(look);
+    const colorAt = selected ? mix(selected.from, selected.to, time / DRIFT.duration) : time;
+    const palette = driftPalette(colorAt);
+    const { bloom, arcs } = selected ?? driftForm(time);
+    paint.drawImage(this.#background, 0, 0);
+    const haze = paint.createRadialGradient(width * 0.54, height * 0.5, 0, width * 0.54, height * 0.5, Math.max(width, height) * 0.55);
+    haze.addColorStop(0, driftInk(palette[0], 0.32));
+    haze.addColorStop(0.58, driftInk(palette[0], 0.12));
+    haze.addColorStop(1, driftInk(palette[0], 0));
+    paint.fillStyle = haze;
+    paint.fillRect(0, 0, width, height);
+
+    if (bloom < 1) {
+      paint.globalAlpha = 1 - bloom;
+      this.#drawCurrents(width, height, time, phrase.shape, swing, palette);
+    }
+    if (bloom > arcs) {
+      paint.globalAlpha = bloom - arcs;
+      this.#drawBloom(width, height, time, phrase.shape, swing, palette);
+    }
+    if (arcs > 0) {
+      paint.globalAlpha = arcs;
+      this.#drawArcs(width, height, time, phrase.shape, swing, palette);
+    }
+    if (bloom > arcs) {
+      paint.globalAlpha = bloom - arcs;
+      this.#drawFractal(width, height, time, swing, palette);
+    }
+    paint.globalAlpha = 1;
+  }
+
+  #drawCurrents(width, height, time, shape, swing, [shadow, body, rim, reflection]) {
+    // Move from the first frame. A full geometry cycle takes about 70 seconds.
+    const phase = 0.09 * time;
+    const layers = [
+      { lane: -0.18, tilt: 0.69, width: 0.13, base: shadow, edge: reflection, opacity: 0.37, offset: 1.4 },
+      { lane: 0.12, tilt: 0.55, width: 0.15, base: shadow, edge: reflection, opacity: 0.44, offset: 2.7 },
+      { lane: -0.025, tilt: 0.72, width: 0.19, base: body, edge: rim, opacity: 0.61, offset: 0 },
+      { lane: 0.065, tilt: 0.43, width: 0.09, base: reflection, edge: body, opacity: 0.46, offset: 0.72 },
+    ];
+    for (const layer of layers) this.#drawRibbon(layer, width, height, phase, shape, swing);
+  }
+
+  #drawRibbon(layer, width, height, phase, shape, swing) {
+    const paint = this.#paint;
+    const section = this.#section;
+    const { lane, tilt, base, edge, opacity, offset } = layer;
+    for (let index = 0; index <= 100; index++) {
+      const u = index / 100;
+      const s = Math.sin(Math.PI * u);
+      const fold = u * 6.4 + offset;
+      const curve = 0.61 - tilt * (u - 0.32)
+        + lane * (0.58 + s * 0.42)
+        + s * swing * (0.139 * Math.sin(fold + phase) + (0.035 + shape * 0.018) * Math.sin(u * 13.2 - phase * 0.67 + offset));
+      section[index * 3] = width * (0.055 + u * 0.89);
+      section[index * 3 + 1] = height * curve;
+      section[index * 3 + 2] = height * layer.width * s ** 1.12
+        * (0.54 + 0.35 * Math.sin(fold * 0.8 + phase + 0.6) ** 2);
+    }
+
+    const trace = (fraction, reverse = false, move = true) => {
+      for (let step = 0; step <= 100; step++) {
+        const index = (reverse ? 100 - step : step) * 3;
+        const x = section[index];
+        const y = section[index + 1] + section[index + 2] * fraction;
+        if (step === 0 && move) paint.moveTo(x, y);
+        else paint.lineTo(x, y);
+      }
+    };
+
+    // Translucent overlapping layers and low-contrast edge lighting.
+    const pigment = paint.createLinearGradient(width * 0.07, height, width * 0.96, 0);
+    pigment.addColorStop(0, `rgba(${base.join(",")},0)`);
+    pigment.addColorStop(0.32, `rgba(${base.join(",")},${opacity * 0.56})`);
+    pigment.addColorStop(0.69, `rgba(${edge.join(",")},${opacity})`);
+    pigment.addColorStop(1, `rgba(${edge.join(",")},0)`);
+    paint.beginPath();
+    trace(-1.03);
+    trace(1.03, true, false);
+    paint.closePath();
+    paint.fillStyle = pigment;
+    paint.fill();
+
+    const sheen = paint.createLinearGradient(width * 0.055, height * 0.65, width * 0.945, height * 0.38);
+    sheen.addColorStop(0, `rgba(${edge.join(",")},0)`);
+    sheen.addColorStop(0.35, `rgba(${edge.join(",")},${opacity * 0.26})`);
+    sheen.addColorStop(0.62, `rgba(${edge.join(",")},${opacity * 0.75})`);
+    sheen.addColorStop(1, `rgba(${edge.join(",")},0)`);
+    paint.strokeStyle = sheen;
+    for (let strand = 0; strand < 8; strand++) {
+      const level = strand / 7;
+      paint.beginPath();
+      trace(-1 + level ** 1.38 * 2);
+      paint.lineWidth = Math.max(0.7, height * (strand === 0 ? 0.002 : 0.0010));
+      paint.stroke();
+    }
+  }
+
+  #drawBloom(width, height, time, shape, swing, [shadow, body, rim, reflection]) {
+    const paint = this.#paint;
+    const radius = Math.min(width * 0.42, height * 0.49);
+    const cx = width * 0.51;
+    const cy = height * 0.51;
+    const turn = time * 0.018;
+    const morph = ease((time - 65) / 48);
+
+    for (let i = 5; i >= 0; i--) {
+      const scale = 0.28 + i * 0.134;
+      const twist = turn + i * 0.27;
+      const tone = i % 2 === 0 ? body : reflection;
+      const band = paint.createLinearGradient(cx - radius * scale, cy - radius, cx + radius * scale, cy + radius);
+      band.addColorStop(0, driftInk(tone, 0.48));
+      band.addColorStop(0.38, driftInk(rim, 0.44));
+      band.addColorStop(0.72, driftInk(shadow, 0.28));
+      band.addColorStop(1, driftInk(tone, 0.54));
+
+      const ring = (inset, reverse) => {
+        for (let step = 0; step <= 120; step++) {
+          const theta = (reverse ? 120 - step : step) * Math.PI / 60;
+          const petals = mix(Math.cos(4 * theta + twist), Math.cos(5 * theta + twist), morph);
+          const ripple = (0.14 + shape * 0.07) * swing * petals + 0.052 * Math.sin(3 * theta - twist);
+          const magnitude = radius * scale * (0.83 + ripple - inset);
+          const x = cx + Math.cos(theta) * magnitude * 1.18;
+          const y = cy + Math.sin(theta) * magnitude * 0.88;
+          if (step === 0) paint.moveTo(x, y);
+          else paint.lineTo(x, y);
+        }
+        paint.closePath();
+      };
+      paint.beginPath();
+      ring(0, false);
+      ring(0.16 + i * 0.008, true);
+      paint.fillStyle = band;
+      paint.fill("evenodd");
+      paint.beginPath();
+      ring(0.025, false);
+      paint.strokeStyle = driftInk(rim, 0.24);
+      paint.lineWidth = Math.max(1, radius * 0.004);
+      paint.stroke();
+    }
+  }
+
+  #drawFractal(width, height, time, swing, [, , rim, reflection]) {
+    const paint = this.#paint;
+    const radius = Math.min(width * 0.31, height * 0.43);
+    const cx = width * 0.51;
+    const cy = height * 0.51;
+    const spread = 0.62 + Math.sin(time * 0.045) * 0.18 * swing;
+    const glow = paint.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+    glow.addColorStop(0, driftInk(reflection, 0.48));
+    glow.addColorStop(0.48, driftInk(rim, 0.21));
+    glow.addColorStop(1, driftInk(reflection, 0.45));
+
+    // Each curved branch grows two smaller copies of itself from the same tip.
+    function branch(x, y, direction, length, depth) {
+      const dx = Math.cos(direction) * length;
+      const dy = Math.sin(direction) * length;
+      const bend = length * 0.24;
+      paint.moveTo(x, y);
+      paint.quadraticCurveTo(x + dx * 0.44 - Math.sin(direction) * bend,
+        y + dy * 0.44 + Math.cos(direction) * bend, x + dx, y + dy);
+      if (depth <= 1) return;
+      branch(x + dx, y + dy, direction - spread, length * 0.58, depth - 1);
+      branch(x + dx, y + dy, direction + spread, length * 0.58, depth - 1);
+    }
+
+    paint.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const direction = i * Math.PI / 4 + time * 0.012;
+      const distance = radius * (0.33 + 0.045 * Math.sin(time * 0.062));
+      branch(cx + Math.cos(direction) * distance, cy + Math.sin(direction) * distance,
+        direction + 0.28, radius * 0.37, 5);
+    }
+    paint.strokeStyle = glow;
+    paint.lineWidth = Math.max(1, radius * 0.0038);
+    paint.stroke();
+  }
+
+  #drawArcs(width, height, time, shape, swing, [shadow, body, rim, reflection]) {
+    const paint = this.#paint;
+    const turn = time * 0.04;
+
+    for (let i = 5; i >= 0; i--) {
+      const radiusX = width * (0.19 + i * 0.048);
+      const radiusY = height * (0.23 + i * 0.039);
+      const cx = width * (0.47 + i * 0.012);
+      const cy = height * (0.70 - i * 0.012);
+      const tone = i % 2 ? reflection : body;
+      const pigment = paint.createLinearGradient(cx - radiusX, cy + radiusY * 0.2, cx + radiusX, cy - radiusY * 0.8);
+      pigment.addColorStop(0, driftInk(shadow, 0));
+      pigment.addColorStop(0.24, driftInk(tone, 0.53));
+      pigment.addColorStop(0.56, driftInk(rim, 0.64));
+      pigment.addColorStop(0.83, driftInk(tone, 0.32));
+      pigment.addColorStop(1, driftInk(tone, 0));
+
+      const trace = (fraction, reverse) => {
+        for (let step = 0; step <= 100; step++) {
+          const u = (reverse ? 100 - step : step) / 100;
+          const a = Math.PI * (1.10 + u * 1.02);
+          const taper = Math.sin(Math.PI * u);
+          const undulation = (0.095 + shape * 0.035) * swing * Math.sin(a * 2.5 + turn + i * 0.43);
+          const outline = 1 + taper * (undulation - fraction * 0.16);
+          const x = cx + Math.cos(a) * radiusX * outline;
+          const y = cy + Math.sin(a) * radiusY * outline + height * 0.17 * (u - 0.5);
+          if (step === 0 && !reverse) paint.moveTo(x, y);
+          else paint.lineTo(x, y);
+        }
+      };
+      paint.beginPath();
+      trace(0, false);
+      trace(1, true);
+      paint.closePath();
+      paint.fillStyle = pigment;
+      paint.fill();
+      paint.beginPath();
+      trace(0.08, false);
+      paint.strokeStyle = pigment;
+      paint.lineWidth = Math.max(1, height * 0.0016);
+      paint.stroke();
+    }
+  }
+}
+
+
+
+function makeProcessorSource() {
+  return `
+    ${clamp.toString()}
+    ${ease.toString()}
+    ${mix.toString()}
+    ${driftPhrase.toString()}
+    ${driftForm.toString()}
+    const phrases = ${JSON.stringify(DRIFT.phrases)};
+    const leaseFrames = Math.round(sampleRate * 0.25);
+    const levelLimit = 0.20;
+    const tau = Math.PI * 2;
+    const tuning = [55, 82.4069, 110, 130.8128, 164.8138, 220];
+    const phaseStep = tuning.map(hz => hz * tau / sampleRate);
+    const smooth = 1 - Math.exp(-1 / (sampleRate * 0.023));
+    const chimePitches = [440, 523.251, 329.628, 587.33, 392, 659.255, 523.251, 329.628];
+    const chimeStart = 2.2;
+    const chimeSpacing = 10.4;
+
+    // These short decaying signals are keyed to session time so their echoes
+    // resume at the right position and pass through the same master fade.
+    function chime(age, hz) {
+      if (age <= 0 || age >= 7) return 0;
+      const phase = tau * hz * age + 1.8 * (1 - Math.exp(-age * 0.7));
+      const shimmer = Math.sin(phase + Math.sin(phase * 1.5) * 0.44);
+      return (shimmer * 0.77 + Math.sin(phase * 2.01) * 0.23) *
+        ease(age / 0.82) * ease((7 - age) / 6.18);
+    }
+
+    function soften(sample) {
+      const magnitude = Math.abs(sample);
+      return magnitude <= 0.75 ? sample : Math.sign(sample) * (0.75 + 0.25 * Math.tanh((magnitude - 0.75) * 4));
+    }
+
+    class DriftProcessor extends AudioWorkletProcessor {
+      id = -1;
+      level = 0;
+      wantedLevel = 0;
+      current = null;
+      seed = 15983;
+      wind = 0;
+      haze = 0;
+      phase = [0, 0.2, 1.6, 0.8, 2.2, 0.5];
+      chord = 0;
+      air = 0;
+
+      constructor() {
+        super();
+        this.port.onmessage = ({ data }) => {
+          if (data.type === "start") {
+            this.id = data.id;
+            this.level = 0;
+            this.wantedLevel = clamp(data.level, 0, 1);
+            // currentTime and currentFrame refer to the same AudioContext quantum.
+            // Translate the scheduled context time relative to that quantum.
+            const delayFrames = Math.round((data.start - currentTime) * sampleRate);
+            this.current = {
+              frame: currentFrame + delayFrames,
+              offset: data.offset,
+              duration: data.duration,
+              deadline: currentFrame + leaseFrames,
+              stopped: false,
+            };
+            this.phase = phaseStep.map((step, i) => (data.offset * sampleRate * step + i * 0.77) % tau);
+          } else if (data.id === this.id && this.current) {
+            if (data.type === "stop") {
+              this.current.stopped = true;
+            } else if (data.type === "level") {
+              this.wantedLevel = clamp(data.level, 0, 1);
+            } else if (data.type === "heartbeat" && !this.current.stopped && currentFrame < this.current.deadline) {
+              this.current.deadline = currentFrame + leaseFrames;
+            }
+          }
+        };
+      }
+
+      process(inputs, outputs) {
+        const run = this.current;
+        if (!run) return true;
+        const [left, right] = outputs[0];
+        const time = run.offset + (Math.max(0, currentFrame - run.frame) / sampleRate);
+        if (!run.stopped && currentFrame >= run.deadline) {
+          run.stopped = true;
+          this.port.postMessage({ type: "expired", id: this.id });
+        }
+        if (time >= run.duration) run.stopped = true;
+        const preview = run.duration === ${DRIFT.preview};
+        const cueTime = preview ? time * 5 : time;
+        const phrase = driftPhrase(cueTime, phrases);
+        const { bloom, arcs } = driftForm(cueTime);
+        const chimeIndex = Math.floor((time - chimeStart) / chimeSpacing);
+        const note = chimePitches[Math.max(0, chimeIndex) % chimePitches.length];
+        const noteStart = chimeStart + Math.max(0, chimeIndex) * chimeSpacing;
+        const chimePan = chimeIndex % 2 === 0 ? 0.22 : 0.78;
+        for (let i = 0; i < left.length; i++) {
+          const frame = currentFrame + i;
+          if (frame < run.frame) continue;
+          const delta = (frame - run.frame) / sampleRate;
+          const elapsed = run.offset + delta;
+          const fadeIn = ease(delta / (preview ? 1.55 : 2.6));
+          const fadeOut = ease((run.duration - elapsed) / (preview ? 2.4 : 12));
+          const target = run.stopped ? 0 : levelLimit * this.wantedLevel * fadeIn * fadeOut;
+          this.level += (target - this.level) * smooth;
+          this.chord += (phrase.layer - this.chord) * smooth;
+          this.air += (phrase.air - this.air) * smooth;
+          this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
+          const noise = this.seed / 2147483648 - 1;
+          this.wind += (noise - this.wind) * 0.025;
+          this.haze += (this.wind - this.haze) * 0.075;
+          const root = 0.54 * Math.sin(this.phase[0]) + 0.19 * Math.sin(this.phase[1]) + 0.08 * Math.sin(this.phase[2]);
+          const upper = Math.sin(this.phase[3]) * (0.035 + this.chord * 0.065);
+          const color = Math.sin(this.phase[4]) * 0.065 + Math.sin(this.phase[5]) * 0.022;
+          const wash = this.haze * (0.36 + this.air * 0.25);
+          const glass = tau * 329.628 * elapsed + 7.2 * Math.sin(elapsed * 0.61);
+          const violet = Math.sin(glass + 0.54 * Math.sin(glass * 2));
+          const warm = Math.sin(tau * 164.814 * elapsed + 4.6 * Math.sin(elapsed * 0.41));
+          const sweep = (0.10 + 0.19 * bloom) * mix(violet, warm, arcs) *
+            (0.68 + 0.32 * Math.sin(elapsed * 0.38));
+          const pan = 0.5 + 0.39 * Math.sin(elapsed * 0.28);
+
+          const age = elapsed - noteStart;
+          const hit = chime(age, note) * (0.22 + 0.10 * (bloom - arcs));
+          const echo = chime(age - 0.81, note) * 0.12;
+          const tail = chime(age - 1.57, note) * 0.059;
+          const near = hit + tail * 0.24;
+          const far = echo + tail * 0.76;
+          const bed = root * 0.78;
+          const soundLeft = bed + upper * 0.55 + color + wash + sweep * (1 - pan) +
+            near * (1 - chimePan) + far * chimePan;
+          left[i] = soften(soundLeft) * this.level;
+          if (right) {
+            const soundRight = bed + upper + color * 0.56 + wash * 0.86 + sweep * pan +
+              near * chimePan + far * (1 - chimePan);
+            right[i] = soften(soundRight) * this.level;
+          }
+          for (let pitch = 0; pitch < this.phase.length; pitch++) {
+            this.phase[pitch] += phaseStep[pitch];
+            if (this.phase[pitch] > tau) this.phase[pitch] -= tau;
+          }
+        }
+        if (run.stopped && this.level < 0.00004) this.current = null;
+        return true;
+      }
+    }
+    registerProcessor("drift-ambient", DriftProcessor);
+  `;
+}
+
+class DriftAudio {
+  context;
+  #node;
+  #loading;
+  #onInterrupted;
+  #onExpired;
+
+  constructor({ onInterrupted, onExpired }) {
+    this.#onInterrupted = onInterrupted;
+    this.#onExpired = onExpired;
+  }
+
+  async enable() {
+    const AudioContext = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+    if (!AudioContext || !globalThis.isSecureContext) throw new Error("Audio requires a supported local browser");
+    this.context ??= new AudioContext({ latencyHint: "interactive" });
+    if (this.context.state !== "running") await this.context.resume();
+    if (!this.#node) {
+      this.#loading ??= this.#createNode().finally(() => { this.#loading = undefined; });
+      await this.#loading;
+    }
+    if (this.context.state !== "running") throw new Error("Audio output unavailable");
+  }
+
+  async #createNode() {
+    // A data module can be loaded by the offline player as well as by an HTTPS host.
+    const url = "data:text/javascript;charset=utf-8," + encodeURIComponent(makeProcessorSource());
+    await this.context.audioWorklet.addModule(url);
+    const node = new AudioWorkletNode(this.context, "drift-ambient", {
+      numberOfInputs: 0,
+      numberOfOutputs: 1,
+      outputChannelCount: [2],
+    });
+    node.port.onmessage = ({ data }) => {
+      if (data.type === "expired") this.#onExpired(data.id);
+    };
+    node.onprocessorerror = () => {
+      node.disconnect();
+      this.#node = undefined;
+      // A processor name cannot be registered twice in the same context.
+      const failedContext = this.context;
+      this.context = undefined;
+      failedContext.close().catch(() => {});
+      this.#onInterrupted("Sound stopped. Resume to reconnect.");
+    };
+    this.context.addEventListener("statechange", () => {
+      if (this.context && this.context.state !== "running") this.#onInterrupted("Sound output changed.");
+    });
+    this.context.addEventListener("sinkchange", () => this.#onInterrupted("Sound output changed."));
+    node.connect(this.context.destination);
+    this.#node = node;
+  }
+
+  clock(performanceMs = performance.now()) {
+    const stamp = this.context.getOutputTimestamp?.();
+    if (stamp?.performanceTime > 0) {
+      const estimate = stamp.contextTime + clamp((performanceMs - stamp.performanceTime) / 1000, -0.15, 0.15);
+      return clamp(estimate, 0, this.context.currentTime);
+    }
+    return this.context.currentTime;
+  }
+
+  send(type, id, values = {}) {
+    this.#node?.port.postMessage({ type, id, ...values });
+  }
+}
+
+
+
+const byId = id => document.getElementById(id);
+const stage = byId("stage");
+const canvas = byId("scene");
+const main = byId("main-action");
+const previewButton = byId("preview");
+const stopButton = byId("stop");
+const fullscreenButton = byId("fullscreen");
+const pattern = byId("visual-pattern");
+const strength = byId("strength");
+const volume = byId("volume");
+const muteButton = byId("mute");
+const loopOption = byId("loop");
+const progress = byId("progress");
+const motion = matchMedia("(prefers-reduced-motion: reduce)");
+const transport = new DriftTransport();
+
+if (pattern) {
+  const requestedPattern = new URLSearchParams(location.search).get("visual");
+  const validPattern = Array.from(pattern.options).some(option => option.value === requestedPattern);
+  pattern.value = validPattern ? requestedPattern : "evolving";
+}
+
+let scene;
+let mode = motion.matches ? "still" : "motion";
+let muted = false;
+let loading = false;
+let useAudioClock = false;
+let audioUnavailable = false;
+let runId = 0;
+let frameId = 0;
+let lastFrame = 0;
+let lastHeartbeat = 0;
+let lastClock = 0;
+let drawAt = 0;
+let shownSecond = -1;
+let wasFullscreen = false;
+
+const audio = new DriftAudio({
+  onInterrupted: reason => interrupt(reason),
+  onExpired: id => {
+    if (id === runId) interrupt("Playback was interrupted. Resume when ready.");
+  },
+});
+
+try {
+  scene = new DriftScene(canvas);
+} catch {
+  mode = "audio";
+  byId("fallback-label").textContent = "Visuals unavailable";
+  for (const option of document.querySelectorAll('[name="mode"]:not([value="audio"])')) option.disabled = true;
+}
+
+function clock(performanceMs = performance.now()) {
+  if (!useAudioClock) return performanceMs / 1000;
+  return audio.context ? audio.clock(performanceMs) : lastClock;
+}
+
+function format(seconds) {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+function notify(message) {
+  if (byId("message").textContent !== message) byId("message").textContent = message;
+}
+
+function showProgress(seconds, force = false) {
+  progress.max = transport.duration;
+  progress.value = seconds;
+  const whole = Math.floor(seconds);
+  if (whole !== shownSecond || force) {
+    shownSecond = whole;
+    byId("elapsed").textContent = format(seconds);
+    byId("duration").textContent = format(transport.duration);
+  }
+}
+
+function draw() {
+  if (scene && mode !== "audio") scene.render(drawAt, Number(strength.value) / 100, pattern?.value);
+}
+
+function setMode(next) {
+  mode = scene ? next : "audio";
+  stage.dataset.mode = mode;
+  byId("scene-fallback").hidden = mode !== "audio";
+  byId("enable-motion").hidden = mode !== "still";
+  if (pattern) pattern.disabled = mode === "audio";
+  strength.disabled = mode === "audio";
+  document.querySelector(`[name="mode"][value="${mode}"]`).checked = true;
+  draw();
+  if (mode === "audio" && (muted || audioUnavailable)) {
+    notify(audioUnavailable
+      ? "Sound is unavailable in this browser. Choose a visual mode."
+      : "Audio only is selected and sound is muted.");
+  }
+}
+
+function syncControls() {
+  const { state } = transport;
+  const label = {
+    ready: "Ready", preview: "Preview", playing: "Playing", paused: "Paused", stopped: "Stopped", complete: "Complete",
+  }[state];
+  byId("state-label").textContent = loading ? "Preparing" : label;
+  byId("state").dataset.active = String(transport.active);
+  main.lastElementChild.textContent = loading ? "Preparing…" : ({
+    ready: "Start Drift", preview: "End preview", playing: "Pause", paused: "Resume", stopped: "Start Drift", complete: "Play again",
+  })[state];
+  main.firstElementChild.className = `icon ${transport.active ? "pause" : "play"}`;
+  main.disabled = loading;
+  previewButton.disabled = loading || transport.active || state === "paused";
+  stopButton.disabled = !loading && !transport.active && state !== "paused";
+  showProgress(transport.position(clock()), true);
+}
+
+function currentLevel() {
+  return muted ? 0 : Number(volume.value) / 100;
+}
+
+function scheduleSound(id, startAt) {
+  if (!useAudioClock) return;
+  audio.send("start", id, {
+    start: startAt,
+    offset: transport.elapsed,
+    duration: transport.duration,
+    level: currentLevel(),
+  });
+}
+
+async function prepareSound() {
+  let timeout;
+  try {
+    await Promise.race([
+      audio.enable(),
+      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error("Audio startup timed out")), 3200); }),
+    ]);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function begin({ preview = false, resume = false } = {}) {
+  if (loading || (resume && transport.state !== "paused") || document.visibilityState !== "visible") return;
+  loading = true;
+  const expected = ++runId;
+  syncControls();
+
+  const soundReady = await prepareSound();
+  if (expected !== runId) return;
+  loading = false;
+  audioUnavailable = !soundReady;
+  if (document.visibilityState !== "visible") {
+    syncControls();
+    return;
+  }
+  if (mode === "audio" && !soundReady) {
+    syncControls();
+    notify(scene ? "Sound is unavailable. Choose Motion or Still to play silently." : "Sound and visuals are unavailable in this browser.");
+    main.focus();
+    return;
+  }
+
+  useAudioClock = soundReady;
+  const startAt = soundReady ? audio.context.currentTime + 0.045 : clock();
+  if (resume) transport.resume(startAt);
+  else {
+    transport.start(startAt, preview);
+    drawAt = 0;
+    draw();
+  }
+  scheduleSound(expected, startAt);
+  lastClock = startAt;
+  lastFrame = performance.now();
+  lastHeartbeat = lastFrame;
+  syncControls();
+  notify(!soundReady
+    ? "Playing with visuals only. Sound is unavailable in this browser."
+    : preview ? "Preview ends automatically after 10 seconds." : "Drift is playing.");
+  if (document.activeElement === document.body) main.focus();
+  frameId = requestAnimationFrame(tick);
+}
+
+function endOutput() {
+  cancelAnimationFrame(frameId);
+  audio.send("stop", runId);
+  runId++;
+  loading = false;
+}
+
+function tick(timestamp) {
+  if (!transport.active) return;
+  if (document.visibilityState !== "visible" || timestamp - lastFrame > 260) {
+    interrupt("Playback was interrupted. Resume when ready.");
+    return;
+  }
+  const now = Math.max(lastClock, clock(timestamp));
+  lastClock = now;
+  lastFrame = timestamp;
+  if (transport.finish(now)) {
+    const previewEnded = transport.state === "ready";
+    endOutput();
+    if (previewEnded || !loopOption.checked) {
+      syncControls();
+      notify(previewEnded ? "Preview ended. Start Drift when ready." : "Session complete.");
+      return;
+    }
+    // Reuse the running audio context and start under a fresh worklet lease.
+    const startAt = useAudioClock ? audio.context.currentTime + 0.045 : now;
+    transport.start(startAt);
+    lastClock = startAt;
+    lastHeartbeat = timestamp;
+    scheduleSound(runId, startAt);
+    syncControls();
+  }
+  const position = transport.position(lastClock);
+  showProgress(position);
+  if (timestamp - lastHeartbeat >= 65) {
+    audio.send("heartbeat", runId);
+    lastHeartbeat = timestamp;
+  }
+  if (mode === "motion") {
+    drawAt = position;
+    draw();
+  }
+  frameId = requestAnimationFrame(tick);
+}
+
+function pause(reason = "Paused. Resume when ready.", interrupted = false) {
+  if (!transport.active) return;
+  const previewEnded = transport.state === "preview";
+  transport.pause(interrupted ? lastClock : clock());
+  endOutput();
+  syncControls();
+  notify(previewEnded ? "Preview ended. Start Drift when ready." : reason);
+  if (stopButton === document.activeElement && stopButton.disabled) main.focus();
+}
+
+function interrupt(reason) {
+  if (transport.active) pause(reason, true);
+  else if (loading) {
+    endOutput();
+    syncControls();
+    notify("Playback was interrupted. Start when ready.");
+  }
+}
+
+function stop() {
+  if (!loading && !transport.active && transport.state !== "paused") return;
+  const previewEnded = transport.state === "preview";
+  endOutput();
+  transport.reset(previewEnded ? "ready" : "stopped");
+  syncControls();
+  notify(previewEnded ? "Preview ended. Start Drift when ready." : "Session stopped.");
+  main.focus();
+}
+
+function toggle() {
+  if (loading) return;
+  if (transport.active) pause();
+  else void begin({ resume: transport.state === "paused" });
+}
+
+function updateSlider(input) {
+  input.style.setProperty("--level", `${input.value}%`);
+  byId(`${input.id}-value`).value = `${input.value}%`;
+}
+
+main.addEventListener("click", toggle);
+previewButton.addEventListener("click", () => {
+  main.focus();
+  void begin({ preview: true });
+});
+stopButton.addEventListener("click", stop);
+byId("enable-motion").addEventListener("click", () => {
+  setMode("motion");
+  main.focus({ preventScroll: true });
+});
+document.querySelectorAll('[name="mode"]').forEach(option => option.addEventListener("change", () => setMode(option.value)));
+pattern?.addEventListener("change", draw);
+strength.addEventListener("input", () => { updateSlider(strength); draw(); });
+volume.addEventListener("input", () => {
+  updateSlider(volume);
+  audio.send("level", runId, { level: currentLevel() });
+});
+muteButton.addEventListener("click", () => {
+  muted = !muted;
+  muteButton.setAttribute("aria-pressed", String(muted));
+  muteButton.textContent = muted ? "Unmute sound" : "Mute sound";
+  audio.send("level", runId, { level: currentLevel() });
+  if (mode === "audio") notify(muted ? "Audio only is selected and sound is muted." : "Sound unmuted.");
+});
+motion.addEventListener("change", event => {
+  if (event.matches && mode === "motion") setMode("still");
+});
+
+function resize() {
+  if (!scene) return;
+  const bounds = stage.getBoundingClientRect();
+  scene.resize(bounds.width, bounds.height, devicePixelRatio);
+  draw();
+}
+
+new ResizeObserver(resize).observe(stage);
+window.addEventListener("resize", resize);
+canvas.addEventListener("contextlost", () => {
+  interrupt("The display was interrupted. Resume when ready.");
+  canvas.hidden = true;
+  byId("scene-fallback").hidden = false;
+  byId("fallback-label").textContent = "Visuals interrupted";
+});
+canvas.addEventListener("contextrestored", () => {
+  canvas.hidden = false;
+  setMode(mode);
+  resize();
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") interrupt("Paused while away. Resume when ready.");
+});
+document.addEventListener("freeze", () => interrupt("Playback was interrupted. Resume when ready."));
+window.addEventListener("blur", () => interrupt("Paused while away. Resume when ready."));
+window.addEventListener("pagehide", () => interrupt("Playback was interrupted. Resume when ready."));
+navigator.mediaDevices?.addEventListener?.("devicechange", () => interrupt("Audio devices changed. Resume when ready."));
+
+fullscreenButton.hidden = !document.fullscreenEnabled;
+fullscreenButton.addEventListener("click", async () => {
+  try {
+    await stage.requestFullscreen();
+  } catch {
+    notify("Full screen is unavailable. Drift still works in this window.");
+  }
+});
+document.addEventListener("fullscreenchange", () => {
+  const isFullscreen = document.fullscreenElement === stage;
+  if (isFullscreen) stage.focus({ preventScroll: true });
+  else if (wasFullscreen) {
+    interrupt("Paused after leaving full screen. Resume when ready.");
+    fullscreenButton.focus({ preventScroll: true });
+  }
+  wasFullscreen = isFullscreen;
+  resize();
+});
+
+document.addEventListener("keydown", event => {
+  if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key === "Escape") {
+    if (document.fullscreenElement === stage) void document.exitFullscreen().catch(() => {});
+    else if (!wasFullscreen) stop();
+    return;
+  }
+  if (event.code === "Space" && !event.target.closest("button, input, select, a, [contenteditable]")) {
+    event.preventDefault();
+    toggle();
+  }
+});
+
+setMode(mode);
+syncControls();
+resize();
+</script>
+</body>
+</html>

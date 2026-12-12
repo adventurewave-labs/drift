@@ -33,8 +33,8 @@
   <header class="bound masthead">
     <a class="wordmark" href="./">Drift</a>
     <nav aria-label="Primary">
-      <a href="#session">The session</a>
-      <a href="https://github.com/adventurewave-labs/drift">Source</a>
+      <a href="#session">Choose a visual</a>
+      <a class="github-link" href="https://github.com/adventurewave-labs/drift">View on GitHub</a>
     </nav>
   </header>
   <main class="bound">
@@ -43,7 +43,7 @@
         <h1 id="intro">Three minutes of light and sound.</h1>
         <p>Follow ribbons of light into violet fractals and copper arcs. Slow pitch bends and soft echoes move through the stereo field.</p>
         <div class="actions">
-          <a class="primary" href="https://drift-session.vercel.app/">Play Drift</a>
+          <a class="primary" href="play/">Play Drift</a>
           <a class="secondary" href="https://drift-session.vercel.app/quest/">Open in Quest Browser</a>
         </div>
       </div>
@@ -54,22 +54,22 @@
     </section>
     <section class="session" id="session" aria-labelledby="session-title">
       <div class="section-heading">
-        <h2 id="session-title">The session</h2>
-        <p>Three forms blend into one continuous sequence.</p>
+        <h2 id="session-title">Choose a visual</h2>
+        <p>Pick a pattern to play it for the full three minutes.</p>
       </div>
       <div class="timeline">
-        <figure>
-          <img src="assets/drift-ribbons.webp" alt="Translucent teal ribbons cross a dark field" width="800" height="533" loading="lazy">
-          <figcaption><span>Teal ribbons</span><span>0:15</span></figcaption>
-        </figure>
-        <figure>
-          <img src="assets/drift-bloom.webp" alt="Nested violet shapes with a fine branching pattern" width="1700" height="1133" loading="lazy">
-          <figcaption><span>Violet bloom</span><span>1:26</span></figcaption>
-        </figure>
-        <figure>
-          <img src="assets/drift-arcs.webp" alt="Layered copper and blue arcs curve toward the lower right" width="800" height="533" loading="lazy">
-          <figcaption><span>Copper arcs</span><span>2:35</span></figcaption>
-        </figure>
+        <a href="play/?visual=ribbons">
+          <img src="assets/drift-ribbons.webp" alt="" width="800" height="533" loading="lazy">
+          <span>Teal ribbons</span>
+        </a>
+        <a href="play/?visual=bloom">
+          <img src="assets/drift-bloom.webp" alt="" width="1700" height="1133" loading="lazy">
+          <span>Violet bloom</span>
+        </a>
+        <a href="play/?visual=arcs">
+          <img src="assets/drift-arcs.webp" alt="" width="800" height="533" loading="lazy">
+          <span>Copper arcs</span>
+        </a>
       </div>
     </section>
     <section class="controls" aria-labelledby="controls-title">

@@ -153,6 +153,74 @@ async function checkVisualMotion(url) {
   console.log('Verified Motion, reduced-motion Still with sound, and the explicit motion override');
 }
 
+async function checkVisualChoices(url) {
+  const pattern = q('visual-pattern');
+  const select = value => js(`(() => {
+    const input = ${pattern};
+    input.value = ${JSON.stringify(value)};
+    input.dispatchEvent(new Event('change', {bubbles:true}));
+  })()`);
+  const frame = () => js(`(() => {
+    const sample = document.createElement('canvas');
+    sample.width = 96;
+    sample.height = 54;
+    sample.getContext('2d').drawImage(document.getElementById('scene'), 0, 0, 96, 54);
+    return sample.toDataURL();
+  })()`);
+
+  const linked = new URL(url);
+  linked.searchParams.delete('visual');
+  await cdp('Page.navigate', {url:linked.href});
+  await until('state-label', 'Ready');
+  assert.equal(await js(pattern + '.value'), 'evolving');
+  const opening = await frame();
+  const frames = new Map();
+  // Record each look at the same session time, before starting the clock.
+  for (const look of ['ribbons', 'bloom', 'arcs']) {
+    await select(look);
+    assert.equal(await js(q('progress') + '.value'), 0);
+    frames.set(look, await frame());
+  }
+  assert.equal(new Set(frames.values()).size, 3, 'each selection draws distinct artwork at time zero');
+  frames.set('evolving', opening);
+  await select('ribbons');
+  assert.equal(await frame(), frames.get('ribbons'), 'returning to a look restores the same idle artwork');
+  await select('arcs');
+  assert.equal(await signal(), null, 'selecting artwork should be silent');
+
+  await click('main-action');
+  await until('state-label', 'Playing');
+  await wait(1500);
+  const before = await frame();
+  await wait(350);
+  assert.notEqual(await frame(), before, 'the selected pattern keeps moving');
+  const position = await js(q('progress') + '.value');
+  await select('bloom');
+  assert.equal(await read('state-label'), 'Playing');
+  const after = await js(q('progress') + '.value');
+  assert.ok(after >= position && after - position < .5, 'changing pattern preserves elapsed time');
+  await wait(300);
+  assert.ok(await js(q('progress') + '.value') > after, 'the clock keeps running after a change');
+  assert.ok(await signal() > .002, 'changing pattern preserves audio');
+  await click('stop');
+  await until('state-label', 'Stopped');
+  await js("document.querySelector('[value=audio]').click()");
+  assert.equal(await js(pattern + '.disabled'), true);
+  await js("document.querySelector('[value=motion]').click()");
+  assert.equal(await js(pattern + '.disabled'), false);
+
+  for (const value of ['ribbons', 'bloom', 'arcs', 'unknown']) {
+    const expected = value === 'unknown' ? 'evolving' : value;
+    linked.searchParams.set('visual', value);
+    await cdp('Page.navigate', {url:linked.href});
+    await until('state-label', 'Ready');
+    assert.equal(await js(pattern + '.value'), expected);
+    assert.equal(await frame(), frames.get(expected));
+    assert.equal(await signal(), null, 'direct links should be silent');
+  }
+  console.log('Three distinct patterns, live switching, and silent direct links verified');
+}
+
 async function checkArtProgression() {
   await js(`(async () => {
     const script = document.querySelector('script[type="module"]').textContent;
@@ -232,6 +300,8 @@ try {
   assert.equal(await signal(),null);
   if (process.argv.includes('--motion')) {
     await checkVisualMotion(url.href);
+  } else if (process.argv.includes('--looks')) {
+    await checkVisualChoices(url.href);
   } else if (process.argv.includes('--art')) {
     await checkArtProgression();
   } else if (process.argv.includes('--loop')) {
@@ -311,6 +381,7 @@ try {
     assert.deepEqual(errors,[]);
     console.log('Artwork-only full screen, keyboard playback, Escape exit, and controls restored');
   } else await fullSession();
+  await checkVisualChoices(url.href);
   }
   assert.deepEqual(errors,[]);
   assert.ok(requests.every(request=>request === 'about:blank' || /^(blob|data):/.test(request) || new URL(request).origin === url.origin),JSON.stringify(requests));

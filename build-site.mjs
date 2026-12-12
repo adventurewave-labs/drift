@@ -11,6 +11,12 @@ function writePages(directory) {
 
 writePages("dist/");
 
+if (process.argv.includes("--pages")) {
+  const player = new URL("docs/play/", import.meta.url);
+  mkdirSync(player, { recursive: true });
+  copyFileSync(new URL("dist/index.html", import.meta.url), new URL("index.html", player));
+}
+
 if (process.argv.includes("--vercel")) {
   writePages(".vercel/output/static/");
   const config = {

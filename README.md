@@ -4,7 +4,7 @@
 
 ![Violet folds and fine fractal branches from the middle of Drift](docs/assets/drift-bloom.webp)
 
-[Play Drift](https://drift-session.vercel.app/) · [Open on Quest](https://drift-session.vercel.app/quest/) · [Landing page](https://adventurewave-labs.github.io/drift/)
+[Play Drift](https://adventurewave-labs.github.io/drift/play/) · [Open on Quest](https://drift-session.vercel.app/quest/) · [Landing page](https://adventurewave-labs.github.io/drift/)
 
 ## What you’ll see and hear
 
@@ -13,6 +13,7 @@ Teal ribbons give way to violet blooms with branching fractals, then settle into
 | Control | What it does |
 | --- | --- |
 | **Preview 10s** | Sample the opening and check your volume. |
+| **Visual pattern** | Follow the evolving sequence or choose one animated pattern for the full monitor session. |
 | **Full screen** | Give the artwork the entire screen. Press **Space** to pause or resume and **Escape** to exit. |
 | **Still / Audio only** | Hold the image steady or listen with the artwork hidden. |
 | **Loop** | Repeat the three-minute session until you stop or turn Loop off. |
@@ -39,7 +40,7 @@ node --test verify-core.mjs verify-quest-core.mjs
 
 The build produces `Drift.html` and an identical monitor page at `dist/index.html`. The offline release ZIP contains `Drift.html` and `LICENSE`. Deploy `dist/` to an HTTPS static host to try Quest.
 
-The project landing page is maintained directly in [docs/](docs/) and served by GitHub Pages. The production player uses Vercel. Run `node build-site.mjs --vercel` to prepare the static Vercel output.
+The landing page and its monitor player are served by GitHub Pages. Run `node build-site.mjs --pages` to regenerate the monitor player in [docs/play/](docs/play/) whenever its source changes. Run `node build-site.mjs --vercel` to prepare the static Vercel output, including the Quest player.
 
 Run `node verify-browser.mjs "<Chrome executable>" --controls` to test desktop playback, keyboard shortcuts, and fullscreen. Use `--art` for the visual timeline or `--loop` for an unaccelerated repeat. Run `node verify-quest-browser.mjs "<Chrome executable>"` for the Quest emulator checks.
 

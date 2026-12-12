@@ -112,6 +112,12 @@ const driftPalettes = [
   [180, [56, 57, 105], [169, 116, 153], [224, 163, 145], [99, 158, 196]],
 ];
 
+const driftLooks = new Map([
+  ["ribbons", { bloom: 0, arcs: 0, from: 0, to: 47 }],
+  ["bloom", { bloom: 1, arcs: 0, from: 87, to: 120 }],
+  ["arcs", { bloom: 1, arcs: 1, from: 153, to: 180 }],
+]);
+
 function driftPalette(time) {
   const next = driftPalettes.findIndex(([at]) => at >= time);
   if (next === 0) return driftPalettes[0].slice(1);
@@ -187,15 +193,17 @@ class DriftScene {
     paint.stroke();
   }
 
-  render(seconds, strength = 0.5) {
+  render(seconds, strength = 0.5, look = "evolving") {
     const paint = this.#paint;
     const { width, height } = this.#canvas;
     if (!this.#background.width) return;
     const time = clamp(seconds, 0, DRIFT.duration);
     const phrase = driftPhrase(time);
     const swing = 0.54 + 0.46 * clamp(strength, 0, 1);
-    const palette = driftPalette(time);
-    const { bloom, arcs } = driftForm(time);
+    const selected = driftLooks.get(look);
+    const colorAt = selected ? mix(selected.from, selected.to, time / DRIFT.duration) : time;
+    const palette = driftPalette(colorAt);
+    const { bloom, arcs } = selected ?? driftForm(time);
     paint.drawImage(this.#background, 0, 0);
     const haze = paint.createRadialGradient(width * 0.54, height * 0.5, 0, width * 0.54, height * 0.5, Math.max(width, height) * 0.55);
     haze.addColorStop(0, driftInk(palette[0], 0.32));

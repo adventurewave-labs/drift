@@ -20,7 +20,7 @@ body {
   font-size: 14px;
   line-height: 1.55;
 }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button:disabled { cursor: default; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
@@ -114,6 +114,9 @@ progress::-moz-progress-bar { background: #adaceb; }
 h2 { margin: 0 0 24px; font-size: 1.12rem; font-weight: 650; letter-spacing: -.022em; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 legend { padding: 0; margin: 0 0 10px; color: #edf0ff; font-weight: 650; }
+.pattern-label { display: block; margin-bottom: 5px; color: #dce1f2; }
+.pattern-select { display: block; width: 100%; min-height: 43px; margin-bottom: 12px; padding: 6px 10px; border: 1px solid #657597; border-radius: 9px; background: #101629; color: var(--ink); }
+.pattern-select:disabled { opacity: .58; }
 .choices { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 3px; padding: 3px; border-radius: 11px; border: 1px solid #38435d; background: #101629; }
 .choices label { min-width: 0; position: relative; cursor: pointer; }
 .choices span { min-height: 37px; display: grid; align-items: center; text-align: center; padding: 3px; border-radius: 7px; color: var(--secondary); font-size: .8rem; }
