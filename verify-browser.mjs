@@ -170,24 +170,30 @@ async function checkVisualChoices(url) {
 
   await until('state-label', 'Ready');
   assert.equal(await js(pattern + '.value'), 'evolving');
-  const frames = new Set();
+  const frames = new Map();
+  // Record each look at the same session time, before starting the clock.
   for (const look of ['ribbons', 'bloom', 'arcs']) {
     await select(look);
-    frames.add(await frame());
+    assert.equal(await js(q('progress') + '.value'), 0);
+    frames.set(look, await frame());
   }
-  assert.equal(frames.size, 3, 'each selection draws distinct artwork before playback');
+  assert.equal(new Set(frames.values()).size, 3, 'each selection draws distinct artwork at time zero');
+  await select('ribbons');
+  assert.equal(await frame(), frames.get('ribbons'), 'returning to a look restores the same idle artwork');
+  await select('arcs');
   assert.equal(await signal(), null, 'selecting artwork should be silent');
 
   await click('main-action');
   await until('state-label', 'Playing');
   await wait(1500);
-  const position = await js(q('progress') + '.value');
   const before = await frame();
   await wait(350);
   assert.notEqual(await frame(), before, 'the selected pattern keeps moving');
+  const position = await js(q('progress') + '.value');
   await select('bloom');
   assert.equal(await read('state-label'), 'Playing');
-  assert.ok(await js(q('progress') + '.value') >= position, 'changing pattern preserves elapsed time');
+  const after = await js(q('progress') + '.value');
+  assert.ok(after >= position && after - position < .5, 'changing pattern preserves elapsed time');
   assert.ok(await signal() > .002, 'changing pattern preserves audio');
   await click('stop');
   await until('state-label', 'Stopped');
@@ -198,6 +204,7 @@ async function checkVisualChoices(url) {
     await cdp('Page.navigate', {url:linked.href});
     await until('state-label', 'Ready');
     assert.equal(await js(pattern + '.value'), expected);
+    if (frames.has(expected)) assert.equal(await frame(), frames.get(expected));
     assert.equal(await signal(), null, 'direct links should be silent');
   }
   console.log('Three distinct patterns, live switching, and silent direct links verified');
