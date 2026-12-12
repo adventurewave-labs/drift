@@ -48,15 +48,31 @@ async function until(id,label,timeout=6000) {
   }
   assert.equal(await read(id),label);
 }
-async function fullSession() {
+async function fullSession(loop = false) {
   const before=Date.now();
   await click('main-action');
   await until('state-label','Playing');
-  console.log('Unaccelerated full-session playback started');
+  console.log('Unaccelerated full-session playback started' + (loop ? ' with Loop on' : ''));
   const deadline=before+183000;
+  let previous = 0;
   while (Date.now()<deadline) {
-    const [state,elapsed,message]=await js('[document.getElementById("state-label").textContent,document.getElementById("elapsed").textContent,document.getElementById("message").textContent]');
+    const [state,elapsed,message,position]=await js('[document.getElementById("state-label").textContent,document.getElementById("elapsed").textContent,document.getElementById("message").textContent,document.getElementById("progress").value]');
+    if (loop && previous > 175 && position < 1) {
+      assert.equal(state, 'Playing');
+      const actual = Date.now() - before;
+      assert.ok(actual >= 179500 && actual <= 182500, 'first repeat milliseconds ' + actual);
+      await wait(2800);
+      assert.ok(await signal() > .002, 'audio starts again from the opening');
+      assert.ok(await js('document.getElementById("progress").value') > 2);
+      await click('stop');
+      await until('state-label', 'Stopped');
+      await wait(300);
+      assert.ok(await signal() < .0005, 'Stop silences a repeating session');
+      console.log('Loop restarted at', actual, 'ms. Audio resumed and Stop ended playback.');
+      return;
+    }
     if (state==='Complete') {
+      assert.equal(loop, false, 'A looping run must restart instead of completing');
       const actual=Date.now()-before;
       assert.ok(actual>=179500 && actual<=182500, 'full-session milliseconds '+actual);
       assert.equal(elapsed,'3:00'); assert.ok(await signal()<.0005);
@@ -64,6 +80,7 @@ async function fullSession() {
       return;
     }
     assert.equal(state,'Playing',elapsed+' '+message);
+    previous = position;
     await wait(210);
   }
   assert.fail('The session did not complete within the expected three-minute window');
@@ -198,6 +215,16 @@ try {
     await checkVisualMotion(url.href);
   } else if (process.argv.includes('--art')) {
     await checkArtProgression();
+  } else if (process.argv.includes('--loop')) {
+    await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
+    assert.equal(await js(q('loop') + '.checked'), false);
+    await click('loop-choice');
+    assert.equal(await js(q('loop') + '.checked'), true);
+    await click('preview');
+    await until('state-label', 'Preview');
+    await until('state-label', 'Ready', 11500);
+    assert.equal(await read('elapsed'), '0:00', 'Preview ends even with Loop on');
+    await fullSession(true);
   } else if (process.argv.includes('--full-only')) {
     await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
     await fullSession();

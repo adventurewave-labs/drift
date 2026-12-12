@@ -31,6 +31,7 @@ class QuestShortcuts {
 class QuestPlayback {
   transport = new DriftTransport();
   muted = false;
+  looping = false;
   lastPosition = 0;
   #audio;
   #changed;
@@ -68,17 +69,20 @@ class QuestPlayback {
     const base = this.#audio.context.currentTime + 0.05;
     if (resume) this.transport.resume(base);
     else this.transport.start(base);
+    this.#schedule(base, performance.now());
+    this.#changed("Drift is playing.");
+  }
 
+  #schedule(base, now) {
     this.lastPosition = this.transport.elapsed;
     this.#lastClock = base;
-    this.#lastFrame = this.#lastHeartbeat = performance.now();
-    this.#audio.send("start", generation, {
+    this.#lastFrame = this.#lastHeartbeat = now;
+    this.#audio.send("start", this.#generation, {
       start: base,
       offset: this.transport.elapsed,
       duration: DRIFT.duration,
       level: this.muted ? 0 : 0.3,
     });
-    this.#changed("Drift is playing.");
   }
 
   toggle(allowStart = true) {
@@ -133,8 +137,15 @@ class QuestPlayback {
     this.#lastClock = clock;
     this.lastPosition = this.transport.position(clock);
     if (this.transport.finish(clock)) {
-      this.#silence();
-      this.#changed("Session complete.");
+      if (this.looping) {
+        const base = this.#audio.context.currentTime + 0.05;
+        this.transport.start(base);
+        this.#generation++;
+        this.#schedule(base, now);
+      } else {
+        this.#silence();
+        this.#changed("Session complete.");
+      }
     } else if (now - this.#lastHeartbeat >= 65) {
       this.#audio.send("heartbeat", this.#generation);
       this.#lastHeartbeat = now;

@@ -11,6 +11,7 @@ const fullscreenButton = byId("fullscreen");
 const strength = byId("strength");
 const volume = byId("volume");
 const muteButton = byId("mute");
+const loopOption = byId("loop");
 const progress = byId("progress");
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const transport = new DriftTransport();
@@ -110,6 +111,16 @@ function currentLevel() {
   return muted ? 0 : Number(volume.value) / 100;
 }
 
+function scheduleSound(startAt) {
+  if (!useAudioClock) return;
+  audio.send("start", runId, {
+    start: startAt,
+    offset: transport.elapsed,
+    duration: transport.duration,
+    level: currentLevel(),
+  });
+}
+
 async function prepareSound() {
   let timeout;
   try {
@@ -154,14 +165,7 @@ async function begin({ preview = false, resume = false } = {}) {
     drawAt = 0;
     draw();
   }
-  if (soundReady) {
-    audio.send("start", runId, {
-      start: startAt,
-      offset: transport.elapsed,
-      duration: transport.duration,
-      level: currentLevel(),
-    });
-  }
+  scheduleSound(startAt);
   lastClock = startAt;
   lastFrame = performance.now();
   lastHeartbeat = lastFrame;
@@ -191,12 +195,22 @@ function tick(timestamp) {
   lastFrame = timestamp;
   if (transport.finish(now)) {
     const previewEnded = transport.state === "ready";
-    endOutput();
+    if (previewEnded || !loopOption.checked) {
+      endOutput();
+      syncControls();
+      notify(previewEnded ? "Preview ended. Start Drift when ready." : "Session complete.");
+      return;
+    }
+    // Reuse the running audio context and start under a fresh worklet lease.
+    const startAt = useAudioClock ? audio.context.currentTime + 0.045 : now;
+    transport.start(startAt);
+    runId++;
+    lastClock = startAt;
+    lastHeartbeat = timestamp;
+    scheduleSound(startAt);
     syncControls();
-    notify(previewEnded ? "Preview ended. Start Drift when ready." : "Session complete.");
-    return;
   }
-  const position = transport.position(now);
+  const position = transport.position(lastClock);
   showProgress(position);
   if (timestamp - lastHeartbeat >= 65) {
     audio.send("heartbeat", runId);

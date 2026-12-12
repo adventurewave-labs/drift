@@ -41,7 +41,7 @@ const testHook = `
     snapshot: () => ({
       active: Boolean(session), tracking, state: playback.transport.state,
       position: playback.lastPosition, eyes: [...paintedEyes], tip,
-      origin: anchor?.center, still, muted: playback.muted, status: status.textContent,
+      origin: anchor?.center, still, muted: playback.muted, looping: playback.looping, status: status.textContent,
     }),
     aim: id => new Promise((resolve, reject) => {
       const control = testDevice.controllers.right;
@@ -222,6 +222,10 @@ try {
   await aim("mute");
   await press("trigger");
   assert.equal(await evaluate("testDrift.snapshot().muted"),true);
+  assert.equal(await evaluate("testDrift.snapshot().looping"),false);
+  await aim("loop");
+  await press("trigger");
+  assert.equal(await evaluate("testDrift.snapshot().looping"),true);
   await aim("toggle");
   await press("trigger");
   await until("testDrift.snapshot().state === 'playing'");
@@ -247,7 +251,7 @@ try {
   await wait(300);
   assert.ok(await evaluate("testDrift.signal()") < .001);
   assert.deepEqual(errors, []);
-  console.log("IWER Quest 3: rendered both eyes, fixed seated panel, silent entry, trigger selection, A pause/resume, B stop, blur pause, Still/Mute, exit, and page-hide silence.");
+  console.log("IWER Quest 3: rendered both eyes, fixed seated panel, silent entry, trigger selection, A pause/resume, B stop, blur pause, Still/Mute/Loop, exit, and page-hide silence.");
   }
 } finally {
   chrome.kill();

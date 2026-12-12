@@ -105,6 +105,7 @@ function showFrame(when, frame) {
       position: playback.lastPosition,
       state: playback.transport.state,
       muted: playback.muted,
+      looping: playback.looping,
       still,
       hover,
       pointer,
@@ -124,6 +125,7 @@ function select(event) {
     case "stop": playback.stop(); break;
     case "still": still = !still; break;
     case "mute": playback.setMuted(!playback.muted); break;
+    case "loop": playback.looping = !playback.looping; break;
     case "exit": void end("You left VR. Enter again when ready."); break;
   }
 }

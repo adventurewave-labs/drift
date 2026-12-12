@@ -100,3 +100,36 @@ test("Stop cancels a gesture still waiting for sound permission", async () => {
   assert.equal(player.transport.state, "stopped");
   assert.deepEqual(sent, ["stop"]);
 });
+
+test("Loop resets the Quest timeline and audio lease, and switching it off lets playback finish", async () => {
+  const messages = [];
+  const context = { state: "running", currentTime: 50 };
+  const audio = {
+    context,
+    enable: async () => {},
+    clock: () => context.currentTime,
+    send: (type, id, value) => messages.push({ type, id, ...value }),
+  };
+  const player = new QuestPlayback(audio, () => true, () => {});
+  player.looping = true;
+  player.setMuted(true);
+  await player.start();
+  const first = messages.at(-1);
+  context.currentTime = first.start + 180.01;
+  player.frame(performance.now());
+  const second = messages.at(-1);
+  assert.equal(second.type, "start");
+  assert.notEqual(second.id, first.id);
+  assert.equal(second.offset, 0);
+  assert.equal(second.level, 0);
+  assert.equal(player.lastPosition, 0);
+  player.expired(first.id);
+  assert.equal(player.transport.state, "playing", "a retired lease cannot pause the new run");
+
+  player.looping = false;
+  context.currentTime = second.start + 180.01;
+  player.frame(performance.now());
+  assert.equal(player.transport.state, "complete");
+  assert.equal(player.lastPosition, 180);
+  assert.deepEqual(messages.at(-1), { type: "stop", id: second.id });
+});

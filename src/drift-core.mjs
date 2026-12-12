@@ -25,6 +25,13 @@ function mix(from, to, fraction) {
   return from + (to - from) * fraction;
 }
 
+function driftForm(time) {
+  return {
+    bloom: ease((time - 35) / 38),
+    arcs: ease((time - 104) / 36),
+  };
+}
+
 // The audio processor and both renderers use the same authored phrase data.
 function driftPhrase(seconds, phrases = DRIFT.phrases) {
   const time = clamp(seconds, 0, phrases.at(-1).at);
@@ -188,8 +195,7 @@ class DriftScene {
     const phrase = driftPhrase(time);
     const swing = 0.54 + 0.46 * clamp(strength, 0, 1);
     const palette = driftPalette(time);
-    const petals = ease((time - 35) / 38);
-    const arcs = ease((time - 104) / 36);
+    const { bloom, arcs } = driftForm(time);
     paint.drawImage(this.#background, 0, 0);
     const haze = paint.createRadialGradient(width * 0.54, height * 0.5, 0, width * 0.54, height * 0.5, Math.max(width, height) * 0.55);
     haze.addColorStop(0, driftInk(palette[0], 0.32));
@@ -198,17 +204,21 @@ class DriftScene {
     paint.fillStyle = haze;
     paint.fillRect(0, 0, width, height);
 
-    if (petals < 1) {
-      paint.globalAlpha = 1 - petals;
+    if (bloom < 1) {
+      paint.globalAlpha = 1 - bloom;
       this.#drawCurrents(width, height, time, phrase.shape, swing, palette);
     }
-    if (petals > arcs) {
-      paint.globalAlpha = petals - arcs;
+    if (bloom > arcs) {
+      paint.globalAlpha = bloom - arcs;
       this.#drawBloom(width, height, time, phrase.shape, swing, palette);
     }
     if (arcs > 0) {
       paint.globalAlpha = arcs;
       this.#drawArcs(width, height, time, phrase.shape, swing, palette);
+    }
+    if (bloom > arcs) {
+      paint.globalAlpha = bloom - arcs;
+      this.#drawFractal(width, height, time, swing, palette);
     }
     paint.globalAlpha = 1;
   }
@@ -324,6 +334,42 @@ class DriftScene {
     }
   }
 
+  #drawFractal(width, height, time, swing, [, , rim, reflection]) {
+    const paint = this.#paint;
+    const radius = Math.min(width * 0.31, height * 0.43);
+    const cx = width * 0.51;
+    const cy = height * 0.51;
+    const spread = 0.62 + Math.sin(time * 0.045) * 0.18 * swing;
+    const glow = paint.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+    glow.addColorStop(0, driftInk(reflection, 0.48));
+    glow.addColorStop(0.48, driftInk(rim, 0.21));
+    glow.addColorStop(1, driftInk(reflection, 0.45));
+
+    // Each curved branch grows two smaller copies of itself from the same tip.
+    function branch(x, y, direction, length, depth) {
+      const dx = Math.cos(direction) * length;
+      const dy = Math.sin(direction) * length;
+      const bend = length * 0.24;
+      paint.moveTo(x, y);
+      paint.quadraticCurveTo(x + dx * 0.44 - Math.sin(direction) * bend,
+        y + dy * 0.44 + Math.cos(direction) * bend, x + dx, y + dy);
+      if (depth <= 1) return;
+      branch(x + dx, y + dy, direction - spread, length * 0.58, depth - 1);
+      branch(x + dx, y + dy, direction + spread, length * 0.58, depth - 1);
+    }
+
+    paint.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const direction = i * Math.PI / 4 + time * 0.012;
+      const distance = radius * (0.33 + 0.045 * Math.sin(time * 0.062));
+      branch(cx + Math.cos(direction) * distance, cy + Math.sin(direction) * distance,
+        direction + 0.28, radius * 0.37, 5);
+    }
+    paint.strokeStyle = glow;
+    paint.lineWidth = Math.max(1, radius * 0.0038);
+    paint.stroke();
+  }
+
   #drawArcs(width, height, time, shape, swing, [shadow, body, rim, reflection]) {
     const paint = this.#paint;
     const turn = time * 0.04;
@@ -369,4 +415,4 @@ class DriftScene {
   }
 }
 
-export { DRIFT, DriftTransport, DriftScene, clamp, ease, mix, driftPhrase };
+export { DRIFT, DriftTransport, DriftScene, clamp, ease, mix, driftPhrase, driftForm };

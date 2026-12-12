@@ -1,4 +1,4 @@
-import { DRIFT, clamp, ease, mix, driftPhrase } from "./drift-core.mjs";
+import { DRIFT, clamp, ease, mix, driftPhrase, driftForm } from "./drift-core.mjs";
 
 function makeProcessorSource() {
   return `
@@ -6,6 +6,7 @@ function makeProcessorSource() {
     ${ease.toString()}
     ${mix.toString()}
     ${driftPhrase.toString()}
+    ${driftForm.toString()}
     const phrases = ${JSON.stringify(DRIFT.phrases)};
     const leaseFrames = Math.round(sampleRate * 0.25);
     const levelLimit = 0.20;
@@ -13,6 +14,24 @@ function makeProcessorSource() {
     const tuning = [55, 82.4069, 110, 130.8128, 164.8138, 220];
     const phaseStep = tuning.map(hz => hz * tau / sampleRate);
     const smooth = 1 - Math.exp(-1 / (sampleRate * 0.023));
+    const chimePitches = [440, 523.251, 329.628, 587.33, 392, 659.255, 523.251, 329.628];
+    const chimeStart = 2.2;
+    const chimeSpacing = 10.4;
+
+    // These short decaying signals are keyed to session time so their echoes
+    // resume at the right position and pass through the same master fade.
+    function chime(age, hz) {
+      if (age <= 0 || age >= 7) return 0;
+      const phase = tau * hz * age + 1.8 * (1 - Math.exp(-age * 0.7));
+      const shimmer = Math.sin(phase + Math.sin(phase * 1.5) * 0.44);
+      return (shimmer * 0.77 + Math.sin(phase * 2.01) * 0.23) *
+        ease(age / 0.82) * ease((7 - age) / 6.18);
+    }
+
+    function soften(sample) {
+      const magnitude = Math.abs(sample);
+      return magnitude <= 0.75 ? sample : Math.sign(sample) * (0.75 + 0.25 * Math.tanh((magnitude - 0.75) * 4));
+    }
 
     class DriftProcessor extends AudioWorkletProcessor {
       id = -1;
@@ -66,15 +85,21 @@ function makeProcessorSource() {
           this.port.postMessage({ type: "expired", id: this.id });
         }
         if (time >= run.duration) run.stopped = true;
-        const cueTime = run.duration === 10 ? time * 5 : time;
+        const preview = run.duration === ${DRIFT.preview};
+        const cueTime = preview ? time * 5 : time;
         const phrase = driftPhrase(cueTime, phrases);
+        const { bloom, arcs } = driftForm(cueTime);
+        const chimeIndex = Math.floor((time - chimeStart) / chimeSpacing);
+        const note = chimePitches[Math.max(0, chimeIndex) % chimePitches.length];
+        const noteStart = chimeStart + Math.max(0, chimeIndex) * chimeSpacing;
+        const chimePan = chimeIndex % 2 === 0 ? 0.22 : 0.78;
         for (let i = 0; i < left.length; i++) {
           const frame = currentFrame + i;
           if (frame < run.frame) continue;
           const delta = (frame - run.frame) / sampleRate;
           const elapsed = run.offset + delta;
-          const fadeIn = ease(delta / (run.duration === 10 ? 1.55 : 2.6));
-          const fadeOut = ease((run.duration - elapsed) / (run.duration === 10 ? 2.4 : 12));
+          const fadeIn = ease(delta / (preview ? 1.55 : 2.6));
+          const fadeOut = ease((run.duration - elapsed) / (preview ? 2.4 : 12));
           const target = run.stopped ? 0 : levelLimit * this.wantedLevel * fadeIn * fadeOut;
           this.level += (target - this.level) * smooth;
           this.chord += (phrase.layer - this.chord) * smooth;
@@ -87,8 +112,28 @@ function makeProcessorSource() {
           const upper = Math.sin(this.phase[3]) * (0.035 + this.chord * 0.065);
           const color = Math.sin(this.phase[4]) * 0.065 + Math.sin(this.phase[5]) * 0.022;
           const wash = this.haze * (0.36 + this.air * 0.25);
-          left[i] = clamp((root + upper * 0.55 + color + wash) * this.level, -levelLimit, levelLimit);
-          if (right) right[i] = clamp((root + upper + color * 0.56 + wash * 0.86) * this.level, -levelLimit, levelLimit);
+          const glass = tau * 329.628 * elapsed + 7.2 * Math.sin(elapsed * 0.61);
+          const violet = Math.sin(glass + 0.54 * Math.sin(glass * 2));
+          const warm = Math.sin(tau * 164.814 * elapsed + 4.6 * Math.sin(elapsed * 0.41));
+          const sweep = (0.10 + 0.19 * bloom) * mix(violet, warm, arcs) *
+            (0.68 + 0.32 * Math.sin(elapsed * 0.38));
+          const pan = 0.5 + 0.39 * Math.sin(elapsed * 0.28);
+
+          const age = elapsed - noteStart;
+          const hit = chime(age, note) * (0.22 + 0.10 * (bloom - arcs));
+          const echo = chime(age - 0.81, note) * 0.12;
+          const tail = chime(age - 1.57, note) * 0.059;
+          const near = hit + tail * 0.24;
+          const far = echo + tail * 0.76;
+          const bed = root * 0.78;
+          const soundLeft = bed + upper * 0.55 + color + wash + sweep * (1 - pan) +
+            near * (1 - chimePan) + far * chimePan;
+          left[i] = soften(soundLeft) * this.level;
+          if (right) {
+            const soundRight = bed + upper + color * 0.56 + wash * 0.86 + sweep * pan +
+              near * chimePan + far * (1 - chimePan);
+            right[i] = soften(soundRight) * this.level;
+          }
           for (let pitch = 0; pitch < this.phase.length; pitch++) {
             this.phase[pitch] += phaseStep[pitch];
             if (this.phase[pitch] > tau) this.phase[pitch] -= tau;

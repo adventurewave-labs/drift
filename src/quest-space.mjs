@@ -3,11 +3,12 @@ const PANEL = Object.freeze({ left: -1.06, top: -0.57, width: 2.12, height: 0.44
 const PANEL_WIDTH = 1200;
 const PANEL_HEIGHT = 252;
 const BUTTONS = Object.freeze([
-  { id: "toggle", x: 34, y: 79, w: 291, h: 90, label: "Start Drift" },
-  { id: "stop", x: 343, y: 79, w: 186, h: 90, label: "Stop" },
-  { id: "still", x: 547, y: 79, w: 192, h: 90, label: "Still" },
-  { id: "mute", x: 757, y: 79, w: 192, h: 90, label: "Mute" },
-  { id: "exit", x: 967, y: 79, w: 199, h: 90, label: "Exit VR" },
+  { id: "toggle", x: 34, y: 79, w: 249, h: 90, label: "Start Drift" },
+  { id: "stop", x: 297, y: 79, w: 153, h: 90, label: "Stop" },
+  { id: "still", x: 464, y: 79, w: 160, h: 90, label: "Still" },
+  { id: "mute", x: 638, y: 79, w: 160, h: 90, label: "Mute" },
+  { id: "loop", x: 812, y: 79, w: 183, h: 90, label: "Loop off" },
+  { id: "exit", x: 1009, y: 79, w: 157, h: 90, label: "Exit VR" },
 ]);
 
 function seatedAnchor(matrix, distance = 1.96) {

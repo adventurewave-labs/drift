@@ -47,10 +47,11 @@ function timeLabel(seconds) {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
-function buttonLabel(button, state, still, muted) {
+function buttonLabel(button, state, still, muted, looping) {
   if (button.id === "toggle") return { ready: "Start Drift", playing: "Pause", paused: "Resume", stopped: "Start Drift", complete: "Play again" }[state];
   if (button.id === "still") return still ? "Motion" : "Still";
   if (button.id === "mute") return muted ? "Unmute" : "Mute";
+  if (button.id === "loop" && looping) return "Loop on";
   return button.label;
 }
 
@@ -120,9 +121,9 @@ class QuestScene {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
   }
 
-  #paintPanel({ state, position, still, muted, tip, hover, pointer }) {
+  #paintPanel({ state, position, still, muted, looping, tip, hover, pointer }) {
     const point = pointer && [Math.round(pointer.x / 8) * 8, Math.round(pointer.y / 8) * 8];
-    const signature = [state, Math.floor(position), still, muted, tip, hover, point].join("|");
+    const signature = [state, Math.floor(position), still, muted, looping, tip, hover, point].join("|");
     if (signature === this.#panelSignature) return;
     this.#panelSignature = signature;
     const paint = this.#panel.getContext("2d");
@@ -144,7 +145,7 @@ class QuestScene {
       const { id, x, y, w, h } = button;
       const primary = id === "toggle";
       const enabled = id !== "stop" || state === "playing" || state === "paused";
-      const selected = (id === "still" && still) || (id === "mute" && muted);
+      const selected = (id === "still" && still) || (id === "mute" && muted) || (id === "loop" && looping);
       paint.beginPath();
       paint.roundRect(x, y, w, h, 16);
       paint.fillStyle = primary ? "#c5c4ef" : selected ? "#3e4c6d" : "#242f48";
@@ -155,7 +156,7 @@ class QuestScene {
       paint.textAlign = "center";
       paint.font = "600 37px system-ui, sans-serif";
       paint.fillStyle = primary ? "#192039" : enabled ? "#e1e5f7" : "#a0aac0";
-      paint.fillText(buttonLabel(button, state, still, muted), x + w / 2, y + h / 2, w - 26);
+      paint.fillText(buttonLabel(button, state, still, muted, looping), x + w / 2, y + h / 2, w - 26);
     }
     paint.textAlign = "left";
     paint.fillStyle = "#a5b2cb";
