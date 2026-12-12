@@ -200,7 +200,9 @@ try {
   const position = await evaluate("testDrift.snapshot().position");
   await press("a-button");
   await until("testDrift.snapshot().state === 'playing'");
-  assert.ok(await evaluate("testDrift.snapshot().position") >= position);
+  await wait(1000);
+  assert.ok(await evaluate("testDrift.snapshot().position") > position + 0.2);
+  assert.ok(await evaluate("testDrift.signal()") > .002, "resuming an existing AudioContext must restore Quest audio");
   await evaluate("testDevice.updateVisibilityState('visible-blurred')");
   await until("testDrift.snapshot().state === 'paused'");
   await evaluate("testDevice.updateVisibilityState('visible')");

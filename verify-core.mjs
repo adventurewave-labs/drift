@@ -40,12 +40,13 @@ test("preview returns to silent setup instead of starting a full session", () =>
   assert.equal(player.position(300), 0);
 });
 
-test("the audio lease expires, fades out, and cannot be restored by a delayed heartbeat", () => {
+test("an expired audio run stays silent until a new run is scheduled on the existing context", () => {
   let Processor;
   const sent = [];
   const env = {
     sampleRate: 48000,
     currentFrame: 0,
+    get currentTime() { return env.currentFrame / env.sampleRate; },
     AudioWorkletProcessor: class {
       port = { postMessage: message => sent.push(message) };
     },
@@ -75,4 +76,17 @@ test("the audio lease expires, fades out, and cannot be restored by a delayed he
   assert.equal(sent[0].type, "expired");
   message({ type: "heartbeat", id: 1 });
   assert.equal(block(150000), 0);
+
+  const restartFrame = 220 * env.sampleRate;
+  env.currentFrame = restartFrame;
+  message({ type: "start", id: 2, start: env.currentTime + 0.05, offset: 86, duration: 180, level: 0.3 });
+  assert.equal(block(restartFrame), 0, "no sound before the scheduled context time");
+  let resumedPeak = 0;
+  for (let delta = 128; delta < 120000; delta += 128) {
+    env.currentFrame = restartFrame + delta;
+    if (delta % 3072 === 0) message({ type: "heartbeat", id: 2 });
+    resumedPeak = Math.max(resumedPeak, block(env.currentFrame));
+  }
+  assert.ok(resumedPeak > 0.02 && resumedPeak <= 0.200001, "the resumed run produces audio");
+  assert.equal(sent.length, 1, "the previous run's expiration did not carry over");
 });

@@ -33,8 +33,11 @@ function makeProcessorSource() {
             this.id = data.id;
             this.level = 0;
             this.wantedLevel = clamp(data.level, 0, 1);
+            // currentTime and currentFrame refer to the same AudioContext quantum.
+            // Translate the scheduled context time relative to that quantum.
+            const delayFrames = Math.round((data.start - currentTime) * sampleRate);
             this.current = {
-              frame: Math.round(data.start * sampleRate),
+              frame: currentFrame + delayFrames,
               offset: data.offset,
               duration: data.duration,
               deadline: currentFrame + leaseFrames,

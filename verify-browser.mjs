@@ -117,6 +117,8 @@ try {
   const position=await read('elapsed'); await wait(330); assert.equal(await read('elapsed'),position);
   assert.ok(await signal()<.0005);
   await click('main-action'); await until('state-label','Playing');
+  await wait(1000);
+  assert.ok(await signal()>.002, 'resuming an existing AudioContext must restore audio');
   await click('mute'); await wait(330); assert.ok(await signal()<.0005);
   await click('mute'); await wait(950); assert.ok(await signal()>.002);
   await click('stop'); await until('state-label','Stopped'); await wait(300); assert.ok(await signal()<.0005);
@@ -153,7 +155,7 @@ try {
   } else await fullSession();
   }
   assert.deepEqual(errors,[]);
-  assert.ok(requests.every(request=>/^(blob|data):/.test(request) || new URL(request).origin === url.origin),JSON.stringify(requests));
+  assert.ok(requests.every(request=>request === 'about:blank' || /^(blob|data):/.test(request) || new URL(request).origin === url.origin),JSON.stringify(requests));
   console.log('No uncaught exceptions or requests to other origins');
 } finally {
   chrome.kill(); await exited;
