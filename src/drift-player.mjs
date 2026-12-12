@@ -2,7 +2,6 @@ import { DRIFT, DriftTransport, DriftScene } from "./drift-core.mjs";
 import { DriftAudio } from "./drift-audio.mjs";
 
 const byId = id => document.getElementById(id);
-const shell = byId("console");
 const stage = byId("stage");
 const canvas = byId("scene");
 const main = byId("main-action");
@@ -309,23 +308,29 @@ navigator.mediaDevices?.addEventListener?.("devicechange", () => interrupt("Audi
 fullscreenButton.hidden = !document.fullscreenEnabled;
 fullscreenButton.addEventListener("click", async () => {
   try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await shell.requestFullscreen();
+    await stage.requestFullscreen();
   } catch {
     notify("Full screen is unavailable. Drift still works in this window.");
   }
 });
 document.addEventListener("fullscreenchange", () => {
-  const isFullscreen = document.fullscreenElement === shell;
-  fullscreenButton.lastElementChild.textContent = isFullscreen ? "Exit full screen" : "Full screen";
-  if (wasFullscreen && !isFullscreen) interrupt("Paused after leaving full screen. Resume when ready.");
+  const isFullscreen = document.fullscreenElement === stage;
+  if (isFullscreen) stage.focus({ preventScroll: true });
+  else if (wasFullscreen) {
+    interrupt("Paused after leaving full screen. Resume when ready.");
+    fullscreenButton.focus({ preventScroll: true });
+  }
   wasFullscreen = isFullscreen;
   resize();
 });
 
 document.addEventListener("keydown", event => {
   if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
-  if (event.key === "Escape") stop();
+  if (event.key === "Escape") {
+    if (document.fullscreenElement === stage) void document.exitFullscreen().catch(() => {});
+    else if (!wasFullscreen) stop();
+    return;
+  }
   if (event.code === "Space" && !event.target.closest("button, input, select, a, [contenteditable]")) {
     event.preventDefault();
     toggle();

@@ -1,6 +1,6 @@
 # Drift for monitors and Quest
 
-Open the deployed site in desktop Chrome, or run `node build.mjs` and open the generated `Drift.html` to play offline. Choose **Preview 10s** to hear a short sample, or **Start Drift** for the three-minute session. Use **Still** for a stationary scene or **Audio only** to take the artwork off the screen. The controls remain visible in full-screen mode.
+Open the deployed site in desktop Chrome, or run `node build.mjs` and open the generated `Drift.html` to play offline. Choose **Preview 10s** to hear a short sample, or **Start Drift** for the three-minute session. Use **Still** for a stationary scene or **Audio only** to take the artwork off the screen. **Full screen** displays only the artwork. Press **Space** to pause or resume and **Escape** to return to the controls.
 
 ## Try the Quest build
 
