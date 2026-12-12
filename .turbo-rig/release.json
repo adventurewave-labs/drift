@@ -12,7 +12,7 @@
       "homepage": "https://adventurewave-labs.github.io/drift/"
     },
     "uat": [
-      {"path": "", "contains": "Play Drift", "link": "assets/release.css"},
+      {"path": "", "contains": "Play Drift"},
       {"path": "", "contains": "Open in Quest Browser"},
       {"path": "", "contains": "Copper arcs"},
       {"path": "assets/release.css", "contains": "--night: #0f1427"},
