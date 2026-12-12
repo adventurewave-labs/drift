@@ -67,6 +67,7 @@ h1 { font: 400 clamp(3.45rem, 7vw, 5.4rem)/.98 Georgia, serif; letter-spacing: -
   font-size: .76rem;
 }
 .stage-status strong { font-weight: 600; }
+.stage-status .motion-shortcut { margin-inline-end: -6px; min-height: 30px; padding: 3px 8px; font-size: .76rem; }
 .stage-status > span { width: 6px; height: 6px; border-radius: 50%; background: #8b9dbb; }
 .stage-status[data-active="true"] > span { background: #8dd4c9; }
 .transport { padding: 5px 10px 3px; }

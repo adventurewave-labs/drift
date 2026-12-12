@@ -163,7 +163,8 @@ class DriftScene {
     const time = clamp(seconds, 0, DRIFT.duration);
     const phrase = driftPhrase(time);
     const swing = 0.54 + 0.46 * clamp(strength, 0, 1);
-    const phase = 0.019 * (time - 8 * (1 - Math.exp(-time / 8)));
+    // Move the ribbons immediately. The geometry phase takes about 70 seconds per cycle.
+    const phase = 0.09 * time;
     paint.drawImage(this.#background, 0, 0);
     const layers = [
       { lane: -0.17, tilt: 0.69, width: 0.10, base: [73, 111, 166], edge: [110, 156, 191], opacity: 0.21, offset: 1.4 },

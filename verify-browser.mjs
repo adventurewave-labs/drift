@@ -78,6 +78,55 @@ async function screenshot(name) {
   await writeFile(new URL(name,import.meta.url),Buffer.from(data,'base64'));
 }
 const signal=()=>js(`(()=>{if(!window.analyser)return null;const a=new Float32Array(2048);analyser.getFloatTimeDomainData(a);return Math.sqrt(a.reduce((s,x)=>s+x*x,0)/a.length)})()`);
+
+async function checkVisualMotion(url) {
+  await cdp('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+  await cdp('Page.navigate', {url});
+  await until('state-label', 'Ready');
+  const compareFrames = save => js(`(() => {
+    const sample = document.createElement('canvas');
+    sample.width = 192;
+    sample.height = 108;
+    const ctx = sample.getContext('2d');
+    ctx.drawImage(document.getElementById('scene'), 0, 0, sample.width, sample.height);
+    const pixels = ctx.getImageData(0, 0, sample.width, sample.height).data;
+    if (${save}) { window.driftTestFrame = pixels; return 0; }
+    const previous = window.driftTestFrame;
+    let changed = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (Math.max(Math.abs(pixels[i] - previous[i]), Math.abs(pixels[i + 1] - previous[i + 1]),
+        Math.abs(pixels[i + 2] - previous[i + 2])) >= 3) changed++;
+    }
+    return changed / (pixels.length / 4);
+  })()`);
+
+  await click('main-action');
+  await until('state-label', 'Playing');
+  await compareFrames(true);
+  await wait(3000);
+  const moved = await compareFrames(false);
+  console.log('Canvas pixels that changed by at least 3 channel levels in the first 3 seconds:', moved);
+  assert.ok(moved >= 0.07, 'Motion should visibly reshape the canvas at the beginning of playback');
+  await cdp('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  for (let i = 0; i < 20 && await js('stage.dataset.mode') !== 'still'; i++) await wait(50);
+  assert.equal(await js('stage.dataset.mode'), 'still');
+  assert.equal(await js(q('enable-motion')+'.hidden'), false);
+  await compareFrames(true);
+  await wait(1300);
+  assert.equal(await compareFrames(false), 0, 'Still mode keeps identical canvas pixels');
+  assert.ok(await signal() > .002, 'Still mode keeps the soundtrack playing');
+
+  await click('enable-motion');
+  assert.equal(await js('stage.dataset.mode'), 'motion');
+  assert.equal(await js(q('enable-motion')+'.hidden'), true);
+  await compareFrames(true);
+  await wait(3000);
+  assert.ok(await compareFrames(false) > 0.04, 'Explicit opt-in restores movement during the active session');
+  await click('stop');
+  await until('state-label', 'Stopped');
+  console.log('Verified Motion, reduced-motion Still with sound, and the explicit motion override');
+}
+
 try {
   const {targetId}=await cdp('Target.createTarget',{url:'about:blank'});
   ({sessionId}=await cdp('Target.attachToTarget',{targetId,flatten:true}));
@@ -99,7 +148,9 @@ try {
   const bitmap=await js('[scene.width,scene.height,innerWidth,document.documentElement.scrollWidth]');
   assert.ok(bitmap[0]>=1600 && bitmap[1]>=850); assert.equal(bitmap[2],bitmap[3]);
   assert.equal(await signal(),null);
-  if (process.argv.includes('--full-only')) {
+  if (process.argv.includes('--motion')) {
+    await checkVisualMotion(url.href);
+  } else if (process.argv.includes('--full-only')) {
     await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
     await fullSession();
   } else {

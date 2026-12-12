@@ -79,6 +79,7 @@ function setMode(next) {
   mode = scene ? next : "audio";
   stage.dataset.mode = mode;
   byId("scene-fallback").hidden = mode !== "audio";
+  byId("enable-motion").hidden = mode !== "still";
   strength.disabled = mode === "audio";
   document.querySelector(`[name="mode"][value="${mode}"]`).checked = true;
   draw();
@@ -255,6 +256,10 @@ previewButton.addEventListener("click", () => {
   void begin({ preview: true });
 });
 stopButton.addEventListener("click", stop);
+byId("enable-motion").addEventListener("click", () => {
+  setMode("motion");
+  main.focus({ preventScroll: true });
+});
 document.querySelectorAll('[name="mode"]').forEach(option => option.addEventListener("change", () => setMode(option.value)));
 strength.addEventListener("input", () => { updateSlider(strength); draw(); });
 volume.addEventListener("input", () => {
