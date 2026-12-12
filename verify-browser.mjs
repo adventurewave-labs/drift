@@ -173,6 +173,7 @@ async function checkVisualChoices(url) {
   await cdp('Page.navigate', {url:linked.href});
   await until('state-label', 'Ready');
   assert.equal(await js(pattern + '.value'), 'evolving');
+  const opening = await frame();
   const frames = new Map();
   // Record each look at the same session time, before starting the clock.
   for (const look of ['ribbons', 'bloom', 'arcs']) {
@@ -181,6 +182,7 @@ async function checkVisualChoices(url) {
     frames.set(look, await frame());
   }
   assert.equal(new Set(frames.values()).size, 3, 'each selection draws distinct artwork at time zero');
+  frames.set('evolving', opening);
   await select('ribbons');
   assert.equal(await frame(), frames.get('ribbons'), 'returning to a look restores the same idle artwork');
   await select('arcs');
@@ -207,12 +209,13 @@ async function checkVisualChoices(url) {
   await js("document.querySelector('[value=motion]').click()");
   assert.equal(await js(pattern + '.disabled'), false);
 
-  for (const [value, expected] of [['bloom', 'bloom'], ['unknown', 'evolving']]) {
+  for (const value of ['ribbons', 'bloom', 'arcs', 'unknown']) {
+    const expected = value === 'unknown' ? 'evolving' : value;
     linked.searchParams.set('visual', value);
     await cdp('Page.navigate', {url:linked.href});
     await until('state-label', 'Ready');
     assert.equal(await js(pattern + '.value'), expected);
-    if (frames.has(expected)) assert.equal(await frame(), frames.get(expected));
+    assert.equal(await frame(), frames.get(expected));
     assert.equal(await signal(), null, 'direct links should be silent');
   }
   console.log('Three distinct patterns, live switching, and silent direct links verified');

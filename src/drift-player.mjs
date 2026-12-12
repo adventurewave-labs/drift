@@ -17,9 +17,11 @@ const progress = byId("progress");
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const transport = new DriftTransport();
 
-const requestedPattern = new URLSearchParams(location.search).get("visual");
-const validPattern = Array.from(pattern.options).some(option => option.value === requestedPattern);
-pattern.value = validPattern ? requestedPattern : "evolving";
+if (pattern) {
+  const requestedPattern = new URLSearchParams(location.search).get("visual");
+  const validPattern = Array.from(pattern.options).some(option => option.value === requestedPattern);
+  pattern.value = validPattern ? requestedPattern : "evolving";
+}
 
 let scene;
 let mode = motion.matches ? "still" : "motion";
@@ -77,7 +79,7 @@ function showProgress(seconds, force = false) {
 }
 
 function draw() {
-  if (scene && mode !== "audio") scene.render(drawAt, Number(strength.value) / 100, pattern.value);
+  if (scene && mode !== "audio") scene.render(drawAt, Number(strength.value) / 100, pattern?.value);
 }
 
 function setMode(next) {
@@ -85,7 +87,7 @@ function setMode(next) {
   stage.dataset.mode = mode;
   byId("scene-fallback").hidden = mode !== "audio";
   byId("enable-motion").hidden = mode !== "still";
-  pattern.disabled = mode === "audio";
+  if (pattern) pattern.disabled = mode === "audio";
   strength.disabled = mode === "audio";
   document.querySelector(`[name="mode"][value="${mode}"]`).checked = true;
   draw();
@@ -279,7 +281,7 @@ byId("enable-motion").addEventListener("click", () => {
   main.focus({ preventScroll: true });
 });
 document.querySelectorAll('[name="mode"]').forEach(option => option.addEventListener("change", () => setMode(option.value)));
-pattern.addEventListener("change", draw);
+pattern?.addEventListener("change", draw);
 strength.addEventListener("input", () => { updateSlider(strength); draw(); });
 volume.addEventListener("input", () => {
   updateSlider(volume);
