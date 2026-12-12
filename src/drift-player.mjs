@@ -111,9 +111,9 @@ function currentLevel() {
   return muted ? 0 : Number(volume.value) / 100;
 }
 
-function scheduleSound(startAt) {
+function scheduleSound(id, startAt) {
   if (!useAudioClock) return;
-  audio.send("start", runId, {
+  audio.send("start", id, {
     start: startAt,
     offset: transport.elapsed,
     duration: transport.duration,
@@ -165,7 +165,7 @@ async function begin({ preview = false, resume = false } = {}) {
     drawAt = 0;
     draw();
   }
-  scheduleSound(startAt);
+  scheduleSound(expected, startAt);
   lastClock = startAt;
   lastFrame = performance.now();
   lastHeartbeat = lastFrame;
@@ -204,10 +204,10 @@ function tick(timestamp) {
     // Reuse the running audio context and start under a fresh worklet lease.
     const startAt = useAudioClock ? audio.context.currentTime + 0.045 : now;
     transport.start(startAt);
-    runId++;
+    const nextRun = ++runId;
     lastClock = startAt;
     lastHeartbeat = timestamp;
-    scheduleSound(startAt);
+    scheduleSound(nextRun, startAt);
     syncControls();
   }
   const position = transport.position(lastClock);
