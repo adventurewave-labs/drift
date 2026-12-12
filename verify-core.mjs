@@ -124,5 +124,5 @@ test("the middle soundscape has audible stereo detail and fades to silence at th
     if (delta % 3072 === 0) message({ type: "heartbeat", id: 2 });
     closingPeak = blockPeak(block(env.currentFrame));
   }
-  assert.equal(closingPeak, 0, "the final notes and their echoes fade to silence");
+  assert.ok(closingPeak < 0.00004, "the final notes and echoes fall below the worklet's silence threshold");
 });
