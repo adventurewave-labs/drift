@@ -49,6 +49,7 @@ async function until(id,label,timeout=6000) {
   assert.equal(await read(id),label);
 }
 async function fullSession(loop = false) {
+  if (loop) await js('window.driftLeaseMessages.length = 0');
   const before=Date.now();
   await click('main-action');
   await until('state-label','Playing');
@@ -61,11 +62,19 @@ async function fullSession(loop = false) {
       assert.equal(state, 'Playing');
       const actual = Date.now() - before;
       assert.ok(actual >= 179500 && actual <= 182500, 'first repeat milliseconds ' + actual);
+      const leases = await js('window.driftLeaseMessages');
+      assert.deepEqual(leases.map(({type}) => type), ['start', 'stop', 'start']);
+      const [initial, retired, repeated] = leases;
+      assert.equal(retired.id, initial.id, 'the repeat retires the first audio run');
+      assert.ok(repeated.id > retired.id, 'the repeat starts with a fresh audio run ID');
+      assert.equal(repeated.offset, 0);
+      assert.equal(repeated.duration, 180);
       await wait(2800);
       assert.ok(await signal() > .002, 'audio starts again from the opening');
       assert.ok(await js('document.getElementById("progress").value') > 2);
       await click('stop');
       await until('state-label', 'Stopped');
+      assert.deepEqual(await js('window.driftLeaseMessages.at(-1)'), {type:'stop', id:repeated.id});
       await wait(300);
       assert.ok(await signal() < .0005, 'Stop silences a repeating session');
       console.log('Loop restarted at', actual, 'ms. Audio resumed and Stop ended playback.');
@@ -201,8 +210,18 @@ try {
       catch(error) { window.prepareError = String(error); throw error; }
     };
     const Original = window.AudioWorkletNode;
+    window.driftLeaseMessages = [];
     window.AudioWorkletNode = class extends Original {
-      constructor(context,...args){super(context,...args);window.analyser=context.createAnalyser();this.connect(window.analyser);}
+      constructor(context,...args) {
+        super(context,...args);
+        const post = this.port.postMessage.bind(this.port);
+        this.port.postMessage = (message,...transfer) => {
+          if (message.type === 'start' || message.type === 'stop') window.driftLeaseMessages.push(message);
+          return post(message,...transfer);
+        };
+        window.analyser=context.createAnalyser();
+        this.connect(window.analyser);
+      }
     };
   `});
   await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:2,mobile:false});
