@@ -37,11 +37,15 @@ node build-site.mjs
 node --test verify-core.mjs verify-quest-core.mjs
 ```
 
-Open `dist/index.html` for monitor playback. Deploy `dist/` to an HTTPS static host to try Quest. The project landing page lives in [docs/](docs/).
+The build produces `Drift.html` and an identical monitor page at `dist/index.html`. The offline release ZIP contains `Drift.html` and `LICENSE`. Deploy `dist/` to an HTTPS static host to try Quest.
+
+The project landing page is maintained directly in [docs/](docs/) and served by GitHub Pages. The production player uses Vercel. Run `node build-site.mjs --vercel` to prepare the static Vercel output.
 
 Run `node verify-browser.mjs "<Chrome executable>" --controls` to test desktop playback, keyboard shortcuts, and fullscreen. Use `--art` for the visual timeline or `--loop` for an unaccelerated repeat. Run `node verify-quest-browser.mjs "<Chrome executable>"` for the Quest emulator checks.
 
 The [shared session](src/drift-core.mjs) defines the timeline and Canvas renderer. The [audio worklet](src/drift-audio.mjs) synthesizes the stereo score. [Design notes](design.md) explain the visual choices.
+
+To rebuild the release downloads, run `python3 scripts/build-release.py v0.1.0 ../drift-release` from a clean checkout. The command packages the offline player and landing page and writes their SHA-256 manifest.
 
 ## License
 
