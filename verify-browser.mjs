@@ -127,6 +127,52 @@ async function checkVisualMotion(url) {
   console.log('Verified Motion, reduced-motion Still with sound, and the explicit motion override');
 }
 
+async function checkArtProgression() {
+  await js(`(async () => {
+    const script = document.querySelector('script[type="module"]').textContent;
+    const renderer = script.slice(0, script.indexOf('const byId = id =>'));
+    const { DriftScene } = await import('data:text/javascript;charset=utf-8,' +
+      encodeURIComponent(renderer + '\\nexport { DriftScene };'));
+    const canvas = document.createElement('canvas');
+    canvas.style = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:100';
+    document.body.append(canvas);
+    const artwork = new DriftScene(canvas);
+    artwork.resize(innerWidth, innerHeight, 1);
+    const sample = document.createElement('canvas');
+    sample.width = 192;
+    sample.height = 108;
+    const paint = sample.getContext('2d', {willReadFrequently:true});
+    const pixelsAt = seconds => {
+      artwork.render(seconds);
+      paint.drawImage(canvas, 0, 0, sample.width, sample.height);
+      return paint.getImageData(0, 0, sample.width, sample.height).data;
+    };
+    window.compareArtwork = (from, to) => {
+      const before = pixelsAt(from);
+      const after = pixelsAt(to);
+      let changed = 0;
+      for (let i = 0; i < before.length; i += 4) {
+        if (Math.max(Math.abs(before[i] - after[i]), Math.abs(before[i + 1] - after[i + 1]),
+          Math.abs(before[i + 2] - after[i + 2])) >= 3) changed++;
+      }
+      return changed / (before.length / 4);
+    };
+  })()`);
+  for (const [from, to] of [[15, 86], [86, 155], [15, 155]]) {
+    const changed = await js(`compareArtwork(${from}, ${to})`);
+    console.log(`Artwork changed between ${from}s and ${to}s`, changed);
+    assert.ok(changed >= 0.18, 'The major looks should be visually distinct');
+  }
+  for (const boundary of [35, 47, 73, 87, 104, 120, 140, 153]) {
+    const changed = await js(`compareArtwork(${boundary - 0.08}, ${boundary + 0.08})`);
+    assert.ok(changed <= 0.08, `The transition at ${boundary}s should remain gradual (${changed})`);
+  }
+  for (const time of [15, 54, 86, 122, 155, 180]) {
+    await js(`compareArtwork(${time}, ${time})`);
+    await screenshot(`qa-art-${time}.png`);
+  }
+}
+
 try {
   const {targetId}=await cdp('Target.createTarget',{url:'about:blank'});
   ({sessionId}=await cdp('Target.attachToTarget',{targetId,flatten:true}));
@@ -150,6 +196,8 @@ try {
   assert.equal(await signal(),null);
   if (process.argv.includes('--motion')) {
     await checkVisualMotion(url.href);
+  } else if (process.argv.includes('--art')) {
+    await checkArtProgression();
   } else if (process.argv.includes('--full-only')) {
     await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
     await fullSession();

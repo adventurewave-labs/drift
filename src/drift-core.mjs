@@ -95,7 +95,31 @@ class DriftTransport {
   }
 }
 
-// All drawing is canvas-only. A future XR layer can render this exact canvas on a fixed panel.
+const driftPalettes = [
+  // Time, shadow, body, rim, reflection.
+  [0, [32, 81, 112], [66, 181, 181], [161, 222, 210], [103, 139, 214]],
+  [47, [39, 63, 129], [80, 128, 212], [150, 193, 238], [117, 194, 201]],
+  [87, [64, 47, 124], [145, 101, 203], [207, 168, 231], [104, 145, 228]],
+  [120, [78, 47, 107], [188, 107, 158], [239, 172, 201], [126, 134, 216]],
+  [153, [99, 54, 71], [211, 126, 92], [240, 181, 132], [106, 163, 202]],
+  [180, [56, 57, 105], [169, 116, 153], [224, 163, 145], [99, 158, 196]],
+];
+
+function driftPalette(time) {
+  const next = driftPalettes.findIndex(([at]) => at >= time);
+  if (next === 0) return driftPalettes[0].slice(1);
+  if (next === -1) return driftPalettes.at(-1).slice(1);
+  const [start, ...from] = driftPalettes[next - 1];
+  const [end, ...to] = driftPalettes[next];
+  const progress = ease((time - start) / (end - start));
+  return from.map((color, i) => color.map((channel, j) => Math.round(mix(channel, to[i][j], progress))));
+}
+
+function driftInk(color, opacity) {
+  return `rgba(${color.join(",")},${opacity})`;
+}
+
+// Both the monitor and the fixed XR panel render the same artwork on a canvas.
 class DriftScene {
   #canvas;
   #paint;
@@ -148,7 +172,7 @@ class DriftScene {
       paint.fillRect(x * width, y * height, dot, dot);
     }
 
-    // A fixed arc places the ribbons against a wide, silent horizon.
+    // The stationary arc gives the moving shapes a fixed reference.
     paint.beginPath();
     paint.ellipse(width * 0.58, height * 0.53, width * 0.37, height * 0.33, -0.18, 0.05, Math.PI * 1.5);
     paint.strokeStyle = "rgba(143,169,215,.15)";
@@ -163,17 +187,42 @@ class DriftScene {
     const time = clamp(seconds, 0, DRIFT.duration);
     const phrase = driftPhrase(time);
     const swing = 0.54 + 0.46 * clamp(strength, 0, 1);
-    // Move the ribbons immediately. The geometry phase takes about 70 seconds per cycle.
-    const phase = 0.09 * time;
+    const palette = driftPalette(time);
+    const petals = ease((time - 35) / 38);
+    const arcs = ease((time - 104) / 36);
     paint.drawImage(this.#background, 0, 0);
-    const layers = [
-      { lane: -0.17, tilt: 0.69, width: 0.10, base: [73, 111, 166], edge: [110, 156, 191], opacity: 0.21, offset: 1.4 },
-      { lane: 0.12, tilt: 0.57, width: 0.16, base: [133, 92, 165], edge: [160, 131, 203], opacity: 0.31, offset: 2.7 },
-      { lane: -0.01, tilt: 0.72, width: 0.17, base: [54, 151, 155], edge: [133, 196, 193], opacity: 0.49, offset: 0 },
-      { lane: 0.055, tilt: 0.43, width: 0.08, base: [87, 104, 175], edge: [155, 155, 210], opacity: 0.24, offset: 0.72 },
-    ];
+    const haze = paint.createRadialGradient(width * 0.54, height * 0.5, 0, width * 0.54, height * 0.5, Math.max(width, height) * 0.55);
+    haze.addColorStop(0, driftInk(palette[0], 0.32));
+    haze.addColorStop(0.58, driftInk(palette[0], 0.12));
+    haze.addColorStop(1, driftInk(palette[0], 0));
+    paint.fillStyle = haze;
+    paint.fillRect(0, 0, width, height);
 
-    for (const layer of layers) this.#drawRibbon(layer, width, height, phase, phrase.shape, swing);
+    if (petals < 1) {
+      paint.globalAlpha = 1 - petals;
+      this.#drawCurrents(width, height, time, phrase.shape, swing, palette);
+    }
+    if (petals > arcs) {
+      paint.globalAlpha = petals - arcs;
+      this.#drawBloom(width, height, time, phrase.shape, swing, palette);
+    }
+    if (arcs > 0) {
+      paint.globalAlpha = arcs;
+      this.#drawArcs(width, height, time, phrase.shape, swing, palette);
+    }
+    paint.globalAlpha = 1;
+  }
+
+  #drawCurrents(width, height, time, shape, swing, [shadow, body, rim, reflection]) {
+    // Move from the first frame. A full geometry cycle takes about 70 seconds.
+    const phase = 0.09 * time;
+    const layers = [
+      { lane: -0.18, tilt: 0.69, width: 0.13, base: shadow, edge: reflection, opacity: 0.37, offset: 1.4 },
+      { lane: 0.12, tilt: 0.55, width: 0.15, base: shadow, edge: reflection, opacity: 0.44, offset: 2.7 },
+      { lane: -0.025, tilt: 0.72, width: 0.19, base: body, edge: rim, opacity: 0.61, offset: 0 },
+      { lane: 0.065, tilt: 0.43, width: 0.09, base: reflection, edge: body, opacity: 0.46, offset: 0.72 },
+    ];
+    for (const layer of layers) this.#drawRibbon(layer, width, height, phase, shape, swing);
   }
 
   #drawRibbon(layer, width, height, phase, shape, swing) {
@@ -227,6 +276,94 @@ class DriftScene {
       paint.beginPath();
       trace(-1 + level ** 1.38 * 2);
       paint.lineWidth = Math.max(0.7, height * (strand === 0 ? 0.002 : 0.0010));
+      paint.stroke();
+    }
+  }
+
+  #drawBloom(width, height, time, shape, swing, [shadow, body, rim, reflection]) {
+    const paint = this.#paint;
+    const radius = Math.min(width * 0.42, height * 0.49);
+    const cx = width * 0.51;
+    const cy = height * 0.51;
+    const turn = time * 0.018;
+    const morph = ease((time - 65) / 48);
+
+    for (let i = 5; i >= 0; i--) {
+      const scale = 0.28 + i * 0.134;
+      const twist = turn + i * 0.27;
+      const tone = i % 2 === 0 ? body : reflection;
+      const band = paint.createLinearGradient(cx - radius * scale, cy - radius, cx + radius * scale, cy + radius);
+      band.addColorStop(0, driftInk(tone, 0.48));
+      band.addColorStop(0.38, driftInk(rim, 0.44));
+      band.addColorStop(0.72, driftInk(shadow, 0.28));
+      band.addColorStop(1, driftInk(tone, 0.54));
+
+      const ring = (inset, reverse) => {
+        for (let step = 0; step <= 120; step++) {
+          const theta = (reverse ? 120 - step : step) * Math.PI / 60;
+          const petals = mix(Math.cos(4 * theta + twist), Math.cos(5 * theta + twist), morph);
+          const ripple = (0.14 + shape * 0.07) * swing * petals + 0.052 * Math.sin(3 * theta - twist);
+          const magnitude = radius * scale * (0.83 + ripple - inset);
+          const x = cx + Math.cos(theta) * magnitude * 1.18;
+          const y = cy + Math.sin(theta) * magnitude * 0.88;
+          if (step === 0) paint.moveTo(x, y);
+          else paint.lineTo(x, y);
+        }
+        paint.closePath();
+      };
+      paint.beginPath();
+      ring(0, false);
+      ring(0.16 + i * 0.008, true);
+      paint.fillStyle = band;
+      paint.fill("evenodd");
+      paint.beginPath();
+      ring(0.025, false);
+      paint.strokeStyle = driftInk(rim, 0.24);
+      paint.lineWidth = Math.max(1, radius * 0.004);
+      paint.stroke();
+    }
+  }
+
+  #drawArcs(width, height, time, shape, swing, [shadow, body, rim, reflection]) {
+    const paint = this.#paint;
+    const turn = time * 0.04;
+
+    for (let i = 5; i >= 0; i--) {
+      const radiusX = width * (0.19 + i * 0.048);
+      const radiusY = height * (0.23 + i * 0.039);
+      const cx = width * (0.47 + i * 0.012);
+      const cy = height * (0.70 - i * 0.012);
+      const tone = i % 2 ? reflection : body;
+      const pigment = paint.createLinearGradient(cx - radiusX, cy + radiusY * 0.2, cx + radiusX, cy - radiusY * 0.8);
+      pigment.addColorStop(0, driftInk(shadow, 0));
+      pigment.addColorStop(0.24, driftInk(tone, 0.53));
+      pigment.addColorStop(0.56, driftInk(rim, 0.64));
+      pigment.addColorStop(0.83, driftInk(tone, 0.32));
+      pigment.addColorStop(1, driftInk(tone, 0));
+
+      const trace = (fraction, reverse) => {
+        for (let step = 0; step <= 100; step++) {
+          const u = (reverse ? 100 - step : step) / 100;
+          const a = Math.PI * (1.10 + u * 1.02);
+          const taper = Math.sin(Math.PI * u);
+          const undulation = (0.095 + shape * 0.035) * swing * Math.sin(a * 2.5 + turn + i * 0.43);
+          const outline = 1 + taper * (undulation - fraction * 0.16);
+          const x = cx + Math.cos(a) * radiusX * outline;
+          const y = cy + Math.sin(a) * radiusY * outline + height * 0.17 * (u - 0.5);
+          if (step === 0 && !reverse) paint.moveTo(x, y);
+          else paint.lineTo(x, y);
+        }
+      };
+      paint.beginPath();
+      trace(0, false);
+      trace(1, true);
+      paint.closePath();
+      paint.fillStyle = pigment;
+      paint.fill();
+      paint.beginPath();
+      trace(0.08, false);
+      paint.strokeStyle = pigment;
+      paint.lineWidth = Math.max(1, height * 0.0016);
       paint.stroke();
     }
   }
