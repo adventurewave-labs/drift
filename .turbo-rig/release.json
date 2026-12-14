@@ -12,10 +12,12 @@
       "homepage": "https://adventurewave-labs.github.io/drift/"
     },
     "uat": [
-      {"path": "", "contains": "Play Drift", "link": "play/"},
+      {"path": "", "contains": "href=\"https://drift-session.vercel.app/\">Play Drift"},
       {"path": "", "contains": "Open in Quest Browser"},
       {"path": "", "contains": "View on GitHub"},
-      {"path": "", "contains": "Copper arcs"},
+      {"path": "", "contains": "href=\"https://drift-session.vercel.app/?visual=ribbons\""},
+      {"path": "", "contains": "href=\"https://drift-session.vercel.app/?visual=bloom\""},
+      {"path": "", "contains": "href=\"https://drift-session.vercel.app/?visual=arcs\""},
       {"path": "play/", "contains": "Visual pattern"},
       {"path": "assets/release.css", "contains": "--night: #0f1427"},
       {"path": "llms.txt", "contains": "# Drift"}
